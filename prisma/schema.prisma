@@ -39,6 +39,9 @@ model Trip {
   items       ChecklistItem[]
   completions ChecklistCompletion[]
   activities  ActivityLog[]
+  expenses    Expense[]
+  shares      ExpenseShare[]
+  settlements ExpenseSettlement[]
 
   @@index([slug])
   @@index([isDefault])
@@ -63,6 +66,11 @@ model TripMember {
   trip        Trip                  @relation(fields: [tripId], references: [id], onDelete: Cascade)
   completions ChecklistCompletion[]
   activities  ActivityLog[]
+  paidExpenses       Expense[]            @relation("ExpensePayer")
+  createdExpenses    Expense[]            @relation("ExpenseCreator")
+  expenseShares      ExpenseShare[]
+  settlementsFrom    ExpenseSettlement[]  @relation("SettlementFrom")
+  settlementsTo      ExpenseSettlement[]  @relation("SettlementTo")
 
   @@unique([tripId, displayName])
   @@index([tripId, status])
@@ -161,4 +169,62 @@ model AppSettings {
   maintenanceMode        Boolean  @default(false)
   updatedAt              DateTime @updatedAt
   createdAt              DateTime @default(now())
+}
+
+model Expense {
+  id                String   @id @default(uuid()) @db.Uuid
+  tripId            String   @db.Uuid
+  title             String
+  category          String   @default("General")
+  amountPaise       Int
+  splitMode         String   @default("EQUAL")
+  paidByMemberId    String   @db.Uuid
+  createdByMemberId String?  @db.Uuid
+  notes             String?
+  incurredAt        DateTime @default(now())
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  trip            Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  paidByMember    TripMember     @relation("ExpensePayer", fields: [paidByMemberId], references: [id], onDelete: Cascade)
+  createdByMember TripMember?    @relation("ExpenseCreator", fields: [createdByMemberId], references: [id], onDelete: SetNull)
+  shares          ExpenseShare[]
+
+  @@index([tripId, incurredAt(sort: Desc)])
+  @@index([paidByMemberId])
+}
+
+model ExpenseShare {
+  id         String   @id @default(uuid()) @db.Uuid
+  tripId     String   @db.Uuid
+  expenseId  String   @db.Uuid
+  memberId   String   @db.Uuid
+  sharePaise Int
+  createdAt  DateTime @default(now())
+
+  trip    Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  expense Expense    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  member  TripMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, memberId])
+  @@index([tripId, memberId])
+}
+
+model ExpenseSettlement {
+  id           String   @id @default(uuid()) @db.Uuid
+  tripId       String   @db.Uuid
+  fromMemberId String   @db.Uuid
+  toMemberId   String   @db.Uuid
+  amountPaise  Int
+  note         String?
+  settledAt    DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  trip       Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  fromMember TripMember @relation("SettlementFrom", fields: [fromMemberId], references: [id], onDelete: Cascade)
+  toMember   TripMember @relation("SettlementTo", fields: [toMemberId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, settledAt(sort: Desc)])
+  @@index([fromMemberId])
+  @@index([toMemberId])
 }

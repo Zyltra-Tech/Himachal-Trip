@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   CheckSquare,
+  Wallet,
   Users,
   History,
   Settings,
@@ -48,7 +49,8 @@ export function AppShell({
 
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, adminOnly: false },
-    { href: "/checklist", label: "Trip Checklist", icon: CheckSquare, adminOnly: false },
+    { href: "/checklist", label: "Checklist", icon: CheckSquare, adminOnly: false },
+    { href: "/expenses", label: "Expenses", icon: Wallet, adminOnly: false },
     {
       href: "/members",
       label: isSuperAdmin ? "Members & Links" : "Members",
@@ -59,6 +61,13 @@ export function AppShell({
     { href: "/settings", label: "Settings", icon: Settings, adminOnly: false },
     { href: "/admin", label: "Super Admin", icon: ShieldCheck, adminOnly: true },
   ].filter((item) => !item.adminOnly || isSuperAdmin);
+
+  const mobileBottomItems = [
+    { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+    { href: "/checklist", label: "Checklist", icon: CheckSquare },
+    { href: "/expenses", label: "Expenses", icon: Wallet },
+    { href: "/members", label: "Members", icon: Users },
+  ];
 
   const handleSignOut = async () => {
     await fetch("/api/access/logout", { method: "POST" });
@@ -147,7 +156,7 @@ export function AppShell({
 
       {/* Main Content Wrapper */}
       <div className="flex-1 lg:pl-68 flex flex-col min-h-screen relative z-10">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[var(--border)] bg-white/70 dark:bg-slate-950/70 backdrop-blur-xl px-4 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[var(--border)] bg-white/75 dark:bg-slate-950/75 backdrop-blur-xl px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <Button
               variant="ghost"
@@ -256,9 +265,39 @@ export function AppShell({
           </div>
         )}
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:py-6 max-w-7xl w-full mx-auto">
           {children}
         </main>
+
+        {/* Mobile Bottom Navigation Bar */}
+        <nav
+          aria-label="Mobile quick navigation"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl px-2 py-1.5"
+        >
+          <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+            {mobileBottomItems.map((item) => {
+              const Icon = item.icon;
+              const active =
+                pathname === item.href ||
+                (item.href !== "/dashboard" && pathname.startsWith(item.href));
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors",
+                    active
+                      ? "text-[var(--primary)] bg-sky-100/80 dark:bg-sky-900/40"
+                      : "text-[var(--muted-foreground)]"
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
       </div>
     </div>
   );

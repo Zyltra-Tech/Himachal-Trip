@@ -109,3 +109,43 @@ export const updateAppSettingsSchema = z.object({
   realtimeSyncIntervalMs: z.number().int().min(5000).max(120000).optional(),
   maintenanceMode: z.boolean().optional(),
 });
+
+export const createExpenseSchema = z.object({
+  tripId: z.string().uuid().optional(),
+  title: z
+    .string()
+    .trim()
+    .min(2, "Expense title must be at least 2 characters")
+    .max(100, "Expense title must be 100 characters or fewer"),
+  category: z.string().trim().min(2).max(40).default("General"),
+  amountRupees: z
+    .number()
+    .positive("Amount must be greater than ₹0")
+    .max(10_000_000, "Amount is too large"),
+  paidByMemberId: z.string().uuid("Select who paid for this expense"),
+  splitMode: z.enum(["EQUAL", "EXACT"]).default("EQUAL"),
+  participantMemberIds: z
+    .array(z.string().uuid())
+    .min(1, "Select at least one person to split with")
+    .optional(),
+  exactShares: z
+    .array(
+      z.object({
+        memberId: z.string().uuid(),
+        amountRupees: z.number().min(0),
+      })
+    )
+    .optional(),
+  notes: z.string().trim().max(240).optional().or(z.literal("")),
+});
+
+export const settleExpenseSchema = z.object({
+  tripId: z.string().uuid().optional(),
+  fromMemberId: z.string().uuid("Valid payer member ID is required"),
+  toMemberId: z.string().uuid("Valid receiver member ID is required"),
+  amountRupees: z
+    .number()
+    .positive("Settlement amount must be greater than ₹0")
+    .max(10_000_000),
+  note: z.string().trim().max(200).optional().or(z.literal("")),
+});

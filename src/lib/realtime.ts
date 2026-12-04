@@ -13,7 +13,10 @@ export interface TripRealtimeEvent {
     | "category_deleted"
     | "member_joined"
     | "member_updated"
-    | "trip_updated";
+    | "trip_updated"
+    | "expense_created"
+    | "expense_deleted"
+    | "expense_settled";
   tripId: string;
   actorName: string;
   timestamp: string;

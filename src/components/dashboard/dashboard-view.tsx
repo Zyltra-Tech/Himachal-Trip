@@ -12,6 +12,7 @@ import {
   Radio,
   Sparkles,
   Users,
+  Wallet,
 } from "lucide-react";
 import { useTripRealtime } from "@/hooks/use-trip-realtime";
 import { DestinationShowcase } from "@/components/winter/destination-cards";
@@ -130,6 +131,12 @@ export function DashboardView({ initialData }: DashboardViewProps) {
               <Link href="/checklist">
                 <CheckSquare className="h-4 w-4" />
                 Open Checklist Matrix
+              </Link>
+            </Button>
+            <Button asChild variant="secondary" size="lg">
+              <Link href="/expenses">
+                <Wallet className="h-4 w-4" />
+                Split Expenses
               </Link>
             </Button>
             {initialData.isSuperAdmin && (
