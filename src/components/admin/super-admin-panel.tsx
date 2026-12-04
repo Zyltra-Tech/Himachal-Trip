@@ -214,13 +214,14 @@ export function SuperAdminPanel({
               Expense Ledger Controls
             </CardTitle>
             <CardDescription>
+              Only Super Admin can create, split, settle, or reset expenses.
               Currently tracking <strong>{localExpenseCount}</strong> logged
               Splitwise expense{localExpenseCount === 1 ? "" : "s"}.
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link href="/expenses">Open Expenses</Link>
+            <Button asChild size="sm">
+              <Link href="/expenses">Add &amp; Manage Expenses</Link>
             </Button>
             <Button
               type="button"

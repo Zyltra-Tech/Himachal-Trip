@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { handleApiError, requireTripAccess } from "@/lib/auth-guards";
+import { handleApiError, requireSuperAdmin } from "@/lib/auth-guards";
 import { deleteTripExpense } from "@/lib/services/expenses";
 import { publishTripEvent } from "@/lib/realtime";
 
@@ -10,7 +10,7 @@ export async function DELETE(
   try {
     const { expenseId } = await context.params;
     const tripId = request.nextUrl.searchParams.get("tripId");
-    const ctx = await requireTripAccess(tripId, request);
+    const ctx = await requireSuperAdmin(tripId, request);
 
     const deleted = await deleteTripExpense(ctx, expenseId);
 

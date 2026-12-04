@@ -183,16 +183,19 @@ describe("Splitwise Expenses, Debt Simplification & WhatsApp Reminders", () => {
   const tripId = "00000000-0000-4000-8000-100000000001";
   const otherTripId = "00000000-0000-4000-8000-100000000002";
 
+  const adminId = "00000000-0000-4000-8000-200000000000";
   const rahulId = "00000000-0000-4000-8000-200000000001";
   const amanId = "00000000-0000-4000-8000-200000000002";
   const priyaId = "00000000-0000-4000-8000-200000000003";
   const intruderId = "00000000-0000-4000-8000-200000000099";
 
+  let adminToken = "";
   let rahulToken = "";
   let amanToken = "";
   let priyaToken = "";
 
   beforeEach(() => {
+    adminToken = generateSecureToken(32);
     rahulToken = generateSecureToken(32);
     amanToken = generateSecureToken(32);
     priyaToken = generateSecureToken(32);
@@ -213,6 +216,17 @@ describe("Splitwise Expenses, Debt Simplification & WhatsApp Reminders", () => {
         },
       ],
       tripMembers: [
+        {
+          id: adminId,
+          tripId,
+          displayName: "Trip Lead",
+          contactNote: "9800000000",
+          role: "SUPER_ADMIN",
+          status: "ACTIVE",
+          accessTokenHash: hashToken(adminToken),
+          tokenIssuedAt: new Date(),
+          tokenRevokedAt: null,
+        },
         {
           id: rahulId,
           tripId,
@@ -342,14 +356,35 @@ describe("Splitwise Expenses, Debt Simplification & WhatsApp Reminders", () => {
     expect(decodeURIComponent(withoutPhone)).toContain("₹500");
   });
 
-  it("creates expenses, enforces exact share validation, settles debts, and enforces authorization", async () => {
-    // 1. Rahul logs ₹3,000 paid by Rahul, split between Rahul, Aman, Priya
-    const createRes = await createExpenseHandler(
+  it("restricts expense creation, deletion, and settlement to Super Admin while enforcing split validation", async () => {
+    // 0. Regular member cannot add expenses (prevents fake splits)
+    const memberCreateRes = await createExpenseHandler(
       new NextRequest("http://localhost:3000/api/expenses", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${rahulToken}`,
+        },
+        body: JSON.stringify({
+          tripId,
+          title: "Fake Split",
+          category: "Transport",
+          amountRupees: 3000,
+          paidByMemberId: rahulId,
+          splitMode: "EQUAL",
+          participantMemberIds: [rahulId, amanId, priyaId],
+        }),
+      })
+    );
+    expect(memberCreateRes.status).toBe(403);
+
+    // 1. Super Admin logs ₹3,000 paid by Rahul, split between Rahul, Aman, Priya
+    const createRes = await createExpenseHandler(
+      new NextRequest("http://localhost:3000/api/expenses", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
         },
         body: JSON.stringify({
           tripId,
@@ -371,7 +406,7 @@ describe("Splitwise Expenses, Debt Simplification & WhatsApp Reminders", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${rahulToken}`,
+          Authorization: `Bearer ${adminToken}`,
         },
         body: JSON.stringify({
           tripId,
@@ -392,7 +427,7 @@ describe("Splitwise Expenses, Debt Simplification & WhatsApp Reminders", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${rahulToken}`,
+          Authorization: `Bearer ${adminToken}`,
         },
         body: JSON.stringify({
           tripId,
@@ -410,7 +445,7 @@ describe("Splitwise Expenses, Debt Simplification & WhatsApp Reminders", () => {
     );
     expect(badExactRes.status).toBe(400);
 
-    // 4. Priya (neither creator nor payer) cannot delete Rahul's expense
+    // 4. Regular member (even payer Rahul or Priya) cannot delete an expense
     const priyaDelete = await deleteExpenseHandler(
       new NextRequest(
         `http://localhost:3000/api/expenses/${expense.id}?tripId=${tripId}`,
@@ -423,13 +458,44 @@ describe("Splitwise Expenses, Debt Simplification & WhatsApp Reminders", () => {
     );
     expect(priyaDelete.status).toBe(403);
 
-    // 5. Aman settles ₹1,000 with Rahul -> only Priya's ₹1,000 debt remains
-    const settleRes = await settleExpenseHandler(
+    const rahulDelete = await deleteExpenseHandler(
+      new NextRequest(
+        `http://localhost:3000/api/expenses/${expense.id}?tripId=${tripId}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${rahulToken}` },
+        }
+      ),
+      { params: Promise.resolve({ expenseId: expense.id }) }
+    );
+    expect(rahulDelete.status).toBe(403);
+
+    // 5. Regular member cannot mark their own debt settled
+    const memberSettleRes = await settleExpenseHandler(
       new NextRequest("http://localhost:3000/api/expenses/settle", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${amanToken}`,
+        },
+        body: JSON.stringify({
+          tripId,
+          fromMemberId: amanId,
+          toMemberId: rahulId,
+          amountRupees: 1000,
+          note: "Self marked",
+        }),
+      })
+    );
+    expect(memberSettleRes.status).toBe(403);
+
+    // 6. Super Admin marks Aman settled ₹1,000 with Rahul -> only Priya's ₹1,000 debt remains
+    const settleRes = await settleExpenseHandler(
+      new NextRequest("http://localhost:3000/api/expenses/settle", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
         },
         body: JSON.stringify({
           tripId,

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { handleApiError, requireTripAccess } from "@/lib/auth-guards";
+import { handleApiError, requireSuperAdmin } from "@/lib/auth-guards";
 import { settleExpenseSchema } from "@/lib/validators";
 import { settleTripDebt } from "@/lib/services/expenses";
 import { publishTripEvent } from "@/lib/realtime";
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const ctx = await requireTripAccess(parsed.data.tripId, request);
+    const ctx = await requireSuperAdmin(parsed.data.tripId, request);
     const settlement = await settleTripDebt(ctx, parsed.data);
 
     publishTripEvent({

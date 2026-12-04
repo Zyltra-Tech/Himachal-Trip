@@ -113,6 +113,13 @@ export async function createTripExpense(
     notes?: string;
   }
 ) {
+  if (!ctx.isSuperAdmin) {
+    throw new AuthorizationError(
+      "Only Super Admins can create trip expenses",
+      403
+    );
+  }
+
   const totalPaise = rupeesToPaise(input.amountRupees);
   if (totalPaise <= 0) {
     throw new AuthorizationError("Expense amount must be greater than ₹0", 400);
@@ -237,25 +244,19 @@ export async function createTripExpense(
 }
 
 export async function deleteTripExpense(ctx: AccessContext, expenseId: string) {
+  if (!ctx.isSuperAdmin) {
+    throw new AuthorizationError(
+      "Only Super Admins can delete trip expenses",
+      403
+    );
+  }
+
   const existing = await prisma.expense.findUnique({
     where: { id: expenseId },
   });
 
   if (!existing || existing.tripId !== ctx.trip.id) {
     throw new AuthorizationError("Expense not found in this trip", 404);
-  }
-
-  const canDelete =
-    ctx.isSuperAdmin ||
-    (ctx.member &&
-      (existing.createdByMemberId === ctx.member.id ||
-        existing.paidByMemberId === ctx.member.id));
-
-  if (!canDelete) {
-    throw new AuthorizationError(
-      "Only the Super Admin, expense creator, or payer can remove this expense",
-      403
-    );
   }
 
   return prisma.$transaction(async (tx) => {
@@ -286,6 +287,13 @@ export async function settleTripDebt(
     note?: string;
   }
 ) {
+  if (!ctx.isSuperAdmin) {
+    throw new AuthorizationError(
+      "Only Super Admins can mark expense payments as settled",
+      403
+    );
+  }
+
   if (input.fromMemberId === input.toMemberId) {
     throw new AuthorizationError("Cannot settle a balance with yourself", 400);
   }
@@ -307,18 +315,6 @@ export async function settleTripDebt(
     toMember.tripId !== ctx.trip.id
   ) {
     throw new AuthorizationError("Members not found in this trip", 404);
-  }
-
-  const canSettle =
-    ctx.isSuperAdmin ||
-    (ctx.member &&
-      (ctx.member.id === fromMember.id || ctx.member.id === toMember.id));
-
-  if (!canSettle) {
-    throw new AuthorizationError(
-      "Only the Super Admin or involved members can mark this payment settled",
-      403
-    );
   }
 
   return prisma.$transaction(async (tx) => {

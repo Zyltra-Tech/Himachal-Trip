@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { handleApiError, requireTripAccess } from "@/lib/auth-guards";
+import {
+  handleApiError,
+  requireSuperAdmin,
+  requireTripAccess,
+} from "@/lib/auth-guards";
 import { createExpenseSchema } from "@/lib/validators";
 import {
   createTripExpense,
@@ -46,7 +50,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const ctx = await requireTripAccess(parsed.data.tripId, request);
+    const ctx = await requireSuperAdmin(parsed.data.tripId, request);
     const rate = checkRateLimit(
       `expense-create:${ctx.member?.id ?? "admin"}`,
       60,

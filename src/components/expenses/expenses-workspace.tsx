@@ -195,6 +195,7 @@ export function ExpensesWorkspace({
   });
 
   const openAddDialog = () => {
+    if (!ledger.isSuperAdmin) return;
     setTitle("");
     setCategory("Transport");
     setAmountRupees("");
@@ -226,6 +227,7 @@ export function ExpensesWorkspace({
 
   const handleCreateExpense = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!ledger.isSuperAdmin) return;
     const parsedAmount = Number(amountRupees);
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       toast.error("Please enter a valid amount greater than ₹0");
@@ -391,14 +393,18 @@ export function ExpensesWorkspace({
                   : "Offline"}
               </Badge>
               <Badge variant="secondary">Splitwise &amp; WhatsApp</Badge>
+              {!ledger.isSuperAdmin && (
+                <Badge variant="outline">Managed by Super Admin</Badge>
+              )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
               <Wallet className="h-7 w-7 text-sky-600 dark:text-sky-400" />
               Trip Expenses
             </h1>
             <p className="text-sm text-[var(--muted-foreground)] mt-1">
-              Log who paid, choose who shares it, and send one-tap WhatsApp
-              payment reminders.
+              {ledger.isSuperAdmin
+                ? "Log who paid, choose who shares it, and send one-tap WhatsApp payment reminders."
+                : "View shared trip splits and balances. Only the Super Admin can add, edit, or reset expenses."}
             </p>
           </div>
 
@@ -425,15 +431,17 @@ export function ExpensesWorkspace({
                   Reset Expenses
                 </Button>
               )}
-            <Button
-              size="lg"
-              onClick={openAddDialog}
-              disabled={ledger.activeMembers.length === 0}
-              className="w-full sm:w-auto"
-            >
-              <Plus className="h-4 w-4" />
-              Add Expense
-            </Button>
+            {ledger.isSuperAdmin && (
+              <Button
+                size="lg"
+                onClick={openAddDialog}
+                disabled={ledger.activeMembers.length === 0}
+                className="w-full sm:w-auto"
+              >
+                <Plus className="h-4 w-4" />
+                Add Expense
+              </Button>
+            )}
           </div>
         </div>
 
@@ -504,16 +512,15 @@ export function ExpensesWorkspace({
               <CheckCircle2 className="h-7 w-7 text-emerald-500 mx-auto" />
               <p className="text-sm font-bold">Everyone is settled up!</p>
               <p className="text-xs text-[var(--muted-foreground)]">
-                Add a shared expense above to calculate who owes whom.
+                {ledger.isSuperAdmin
+                  ? "Add a shared expense above to calculate who owes whom."
+                  : "Shared expenses logged by the Super Admin will appear here."}
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {ledger.simplifiedDebts.map((debt) => {
-                const canSettleThis =
-                  ledger.isSuperAdmin ||
-                  ledger.currentMember?.id === debt.fromMemberId ||
-                  ledger.currentMember?.id === debt.toMemberId;
+                const canSettleThis = ledger.isSuperAdmin;
                 const waUrl = buildPaymentWhatsAppUrl({
                   fromName: debt.fromName,
                   toName: debt.toName,
@@ -664,17 +671,14 @@ export function ExpensesWorkspace({
           {activeTab === "expenses" ? (
             ledger.expenses.length === 0 ? (
               <p className="text-sm text-[var(--muted-foreground)] py-8 text-center">
-                No expenses logged yet. Tap &ldquo;Add Expense&rdquo; to split
-                your first bill!
+                {ledger.isSuperAdmin
+                  ? 'No expenses logged yet. Tap "Add Expense" to split your first bill!'
+                  : "No expenses logged yet. Only the Super Admin can log expenses."}
               </p>
             ) : (
               <div className="divide-y divide-[var(--border)]">
                 {ledger.expenses.map((exp) => {
-                  const canDelete =
-                    ledger.isSuperAdmin ||
-                    (ledger.currentMember &&
-                      (exp.createdByMemberId === ledger.currentMember.id ||
-                        exp.paidByMemberId === ledger.currentMember.id));
+                  const canDelete = ledger.isSuperAdmin;
 
                   return (
                     <div key={exp.id} className="py-4 space-y-2.5">
