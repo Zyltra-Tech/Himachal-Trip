@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TripRole {
+  SUPER_ADMIN
+  MEMBER
+}
+
+enum MemberStatus {
+  ACTIVE
+  DEACTIVATED
+  REMOVED
+}
+
+model Trip {
+  id                        String    @id @default(uuid()) @db.Uuid
+  name                      String
+  slug                      String    @unique
+  subtitle                  String?
+  description               String?   @db.Text
+  startDate                 DateTime?
+  endDate                   DateTime?
+  isDefault                 Boolean   @default(false)
+  allowMemberCategoryCreate Boolean   @default(false)
+  allowMemberItemCreate     Boolean   @default(true)
+  allowMemberItemEdit       Boolean   @default(false)
+  allowMemberItemDelete     Boolean   @default(false)
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  members     TripMember[]
+  categories  Category[]
+  items       ChecklistItem[]
+  completions ChecklistCompletion[]
+  activities  ActivityLog[]
+
+  @@index([slug])
+  @@index([isDefault])
+}
+
+model TripMember {
+  id              String       @id @default(uuid()) @db.Uuid
+  tripId          String       @db.Uuid
+  displayName     String
+  contactNote     String?
+  role            TripRole     @default(MEMBER)
+  status          MemberStatus @default(ACTIVE)
+  accessTokenHash String?      @unique
+  tokenIssuedAt   DateTime?
+  tokenRevokedAt  DateTime?
+  lastAccessedAt  DateTime?
+  joinedAt        DateTime     @default(now())
+  removedAt       DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  trip        Trip                  @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  completions ChecklistCompletion[]
+  activities  ActivityLog[]
+
+  @@unique([tripId, displayName])
+  @@index([tripId, status])
+  @@index([accessTokenHash])
+}
+
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  tripId      String   @db.Uuid
+  name        String
+  description String?
+  icon        String?
+  sortOrder   Int      @default(0)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  trip       Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  items      ChecklistItem[]
+  activities ActivityLog[]
+
+  @@unique([tripId, name])
+  @@index([tripId, sortOrder])
+}
+
+model ChecklistItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  tripId      String   @db.Uuid
+  categoryId  String   @db.Uuid
+  name        String
+  description String?
+  quantity    String?
+  isEssential Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  trip        Trip                  @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  category    Category              @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  completions ChecklistCompletion[]
+  activities  ActivityLog[]
+
+  @@unique([categoryId, name])
+  @@index([tripId, categoryId, sortOrder])
+}
+
+model ChecklistCompletion {
+  id          String    @id @default(uuid()) @db.Uuid
+  tripId      String    @db.Uuid
+  itemId      String    @db.Uuid
+  memberId    String    @db.Uuid
+  isCompleted Boolean   @default(false)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  trip   Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  item   ChecklistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  member TripMember    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, memberId])
+  @@index([tripId, memberId])
+  @@index([tripId, itemId, isCompleted])
+}
+
+model ActivityLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  tripId        String   @db.Uuid
+  actorMemberId String?  @db.Uuid
+  actorName     String
+  action        String
+  description   String
+  categoryId    String?  @db.Uuid
+  categoryName  String?
+  itemId        String?  @db.Uuid
+  itemName      String?
+  metadata      Json?
+  createdAt     DateTime @default(now())
+
+  trip        Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  actorMember TripMember?    @relation(fields: [actorMemberId], references: [id], onDelete: SetNull)
+  category    Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  item        ChecklistItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@index([tripId, createdAt(sort: Desc)])
+  @@index([actorMemberId])
+}
+
+model AppSettings {
+  id                     String   @id @default(uuid()) @db.Uuid
+  key                    String   @unique @default("global")
+  siteName               String   @default("Welcome to Himachal Trip")
+  snowfallDefaultEnabled Boolean  @default(true)
+  realtimeSyncIntervalMs Int      @default(15000)
+  maintenanceMode        Boolean  @default(false)
+  updatedAt              DateTime @updatedAt
+  createdAt              DateTime @default(now())
+}
