@@ -347,3 +347,37 @@ export async function settleTripDebt(
     return settlement;
   });
 }
+
+export async function resetAllTripExpenses(ctx: AccessContext) {
+  if (!ctx.isSuperAdmin) {
+    throw new AuthorizationError(
+      "Only Super Admins can reset all trip expenses",
+      403
+    );
+  }
+
+  return prisma.$transaction(async (tx) => {
+    await tx.expenseShare.deleteMany({ where: { tripId: ctx.trip.id } });
+    const deletedExpenses = await tx.expense.deleteMany({
+      where: { tripId: ctx.trip.id },
+    });
+    const deletedSettlements = await tx.expenseSettlement.deleteMany({
+      where: { tripId: ctx.trip.id },
+    });
+
+    await tx.activityLog.create({
+      data: {
+        tripId: ctx.trip.id,
+        actorMemberId: ctx.member?.id ?? null,
+        actorName: ctx.actorName,
+        action: "EXPENSE_RESET",
+        description: `${ctx.actorName} cleared all trip expenses and settlements`,
+      },
+    });
+
+    return {
+      deletedExpenseCount: deletedExpenses.count,
+      deletedSettlementCount: deletedSettlements.count,
+    };
+  });
+}

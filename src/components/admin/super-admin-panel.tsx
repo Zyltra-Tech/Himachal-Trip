@@ -6,11 +6,23 @@ import { toast } from "sonner";
 import {
   CheckSquare,
   KeyRound,
+  RotateCcw,
   Save,
   Settings,
   ShieldCheck,
   Users,
+  Wallet,
 } from "lucide-react";
+import { PackageTracker } from "@/components/winter/package-tracker";
+import type { PackageTrackerSummary } from "@/lib/services/package-installments";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -29,6 +41,8 @@ export function SuperAdminPanel({
   trip,
   progress,
   activeTokenCount,
+  packageTracker,
+  expenseCount,
 }: {
   trip: {
     id: string;
@@ -42,6 +56,8 @@ export function SuperAdminPanel({
   };
   progress: TripProgressSummary;
   activeTokenCount: number;
+  packageTracker: PackageTrackerSummary;
+  expenseCount: number;
 }) {
   const [name, setName] = useState(trip.name);
   const [subtitle, setSubtitle] = useState(trip.subtitle || "");
@@ -59,6 +75,31 @@ export function SuperAdminPanel({
     trip.allowMemberItemDelete
   );
   const [saving, setSaving] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resettingExpenses, setResettingExpenses] = useState(false);
+  const [localExpenseCount, setLocalExpenseCount] = useState(expenseCount);
+
+  const handleResetExpenses = async () => {
+    setResettingExpenses(true);
+    try {
+      const res = await fetch("/api/expenses/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tripId: trip.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Could not reset expenses");
+      }
+      setLocalExpenseCount(0);
+      setResetConfirmOpen(false);
+      toast.success("All trip expenses and settlements cleared");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Reset failed");
+    } finally {
+      setResettingExpenses(false);
+    }
+  };
 
   const handleSaveTrip = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,6 +202,40 @@ export function SuperAdminPanel({
         </Card>
       </div>
 
+      {/* Package Price Installments Control */}
+      <PackageTracker initialSummary={packageTracker} isSuperAdmin />
+
+      {/* Expense Management & Reset */}
+      <Card>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Wallet className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+              Expense Ledger Controls
+            </CardTitle>
+            <CardDescription>
+              Currently tracking <strong>{localExpenseCount}</strong> logged
+              Splitwise expense{localExpenseCount === 1 ? "" : "s"}.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/expenses">Open Expenses</Link>
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={localExpenseCount === 0}
+              onClick={() => setResetConfirmOpen(true)}
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset All Expenses
+            </Button>
+          </div>
+        </CardHeader>
+      </Card>
+
       {/* Trip & Permissions Form */}
       <Card>
         <CardHeader>
@@ -257,6 +332,35 @@ export function SuperAdminPanel({
           </form>
         </CardContent>
       </Card>
+
+      <Dialog open={resetConfirmOpen} onOpenChange={setResetConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reset All Trip Expenses</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to clear all{" "}
+              <strong>{localExpenseCount}</strong> expenses and settlements?
+              Every traveler&apos;s balance will reset to ₹0.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setResetConfirmOpen(false)}
+              disabled={resettingExpenses}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleResetExpenses}
+              disabled={resettingExpenses}
+            >
+              {resettingExpenses ? "Resetting..." : "Yes, Reset All Expenses"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -39,9 +39,10 @@ model Trip {
   items       ChecklistItem[]
   completions ChecklistCompletion[]
   activities  ActivityLog[]
-  expenses    Expense[]
-  shares      ExpenseShare[]
-  settlements ExpenseSettlement[]
+  expenses     Expense[]
+  shares       ExpenseShare[]
+  settlements  ExpenseSettlement[]
+  installments PackageInstallment[]
 
   @@index([slug])
   @@index([isDefault])
@@ -227,4 +228,22 @@ model ExpenseSettlement {
   @@index([tripId, settledAt(sort: Desc)])
   @@index([fromMemberId])
   @@index([toMemberId])
+}
+
+model PackageInstallment {
+  id           String    @id @default(uuid()) @db.Uuid
+  tripId       String    @db.Uuid
+  stepNumber   Int
+  label        String
+  percentage   Int
+  amountRupees Int
+  isPaid       Boolean   @default(false)
+  paidAt       DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, stepNumber])
+  @@index([tripId, stepNumber])
 }

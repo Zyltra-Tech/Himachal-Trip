@@ -1,23 +1,29 @@
 import Link from "next/link";
 import { Compass, Mountain, Snowflake } from "lucide-react";
-import { getOptionalAccessContext } from "@/lib/auth-guards";
+import { getOptionalAccessContext, resolveActiveTrip } from "@/lib/auth-guards";
 import { getLiveDestinationWeather } from "@/lib/weather";
+import { getPackageTrackerSummary } from "@/lib/services/package-installments";
 import { PublicHeader } from "@/components/winter/public-header";
 import {
   FloatingSnowflakes,
   MountainBackdrop,
 } from "@/components/winter/mountain-backdrop";
 import { DestinationShowcase } from "@/components/winter/destination-cards";
+import { PackageTracker } from "@/components/winter/package-tracker";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export const dynamic = "force-dynamic";
 
 export default async function LandingPage() {
-  const [ctx, weatherBySlug] = await Promise.all([
+  const [ctx, trip, weatherBySlug] = await Promise.all([
     getOptionalAccessContext(),
+    resolveActiveTrip().catch(() => null),
     getLiveDestinationWeather(),
   ]);
+  const packageTracker = trip
+    ? await getPackageTrackerSummary(trip.id).catch(() => null)
+    : null;
   const hasActiveSession = Boolean(ctx);
 
   return (
@@ -88,6 +94,19 @@ export default async function LandingPage() {
 
           <DestinationShowcase weatherBySlug={weatherBySlug} />
         </section>
+
+        {/* Package Price Tracking Section */}
+        {packageTracker && (
+          <section
+            id="package-tracker"
+            className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8"
+          >
+            <PackageTracker
+              initialSummary={packageTracker}
+              isSuperAdmin={Boolean(ctx?.isSuperAdmin)}
+            />
+          </section>
+        )}
       </main>
 
       <footer className="border-t border-[var(--border)] py-6 text-center text-xs text-[var(--muted-foreground)]">

@@ -149,3 +149,9 @@ export const settleExpenseSchema = z.object({
     .max(10_000_000),
   note: z.string().trim().max(200).optional().or(z.literal("")),
 });
+
+export const toggleInstallmentSchema = z.object({
+  tripId: z.string().uuid().optional(),
+  installmentId: z.string().uuid("Valid installment ID is required"),
+  isPaid: z.boolean(),
+});

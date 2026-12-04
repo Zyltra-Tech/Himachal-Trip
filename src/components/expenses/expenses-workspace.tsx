@@ -11,6 +11,7 @@ import {
   Plus,
   Receipt,
   RefreshCw,
+  RotateCcw,
   Trash2,
   Users,
   Wallet,
@@ -26,6 +27,8 @@ import {
 } from "@/lib/expenses";
 import { useTripRealtime } from "@/hooks/use-trip-realtime";
 import type { TripRealtimeEvent } from "@/lib/realtime";
+import type { PackageTrackerSummary } from "@/lib/services/package-installments";
+import { PackageTracker } from "@/components/winter/package-tracker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -98,14 +101,20 @@ const EXPENSE_CATEGORIES = [
 
 export function ExpensesWorkspace({
   initialLedger,
+  initialPackageTracker,
 }: {
   initialLedger: ExpenseLedgerPayload;
+  initialPackageTracker?: PackageTrackerSummary;
 }) {
   const [ledger, setLedger] = useState<ExpenseLedgerPayload>(initialLedger);
+  const [packageTracker, setPackageTracker] = useState<
+    PackageTrackerSummary | undefined
+  >(initialPackageTracker);
   const [syncing, setSyncing] = useState(false);
   const [activeTab, setActiveTab] = useState<"expenses" | "settlements">(
     "expenses"
   );
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
   // Add Expense Modal State
   const [addOpen, setAddOpen] = useState(false);
@@ -136,12 +145,17 @@ export function ExpensesWorkspace({
   const refreshLedger = useCallback(async () => {
     setSyncing(true);
     try {
-      const res = await fetch(
-        `/api/expenses?tripId=${encodeURIComponent(ledger.trip.id)}`
-      );
-      if (res.ok) {
-        const next: ExpenseLedgerPayload = await res.json();
+      const [expRes, pkgRes] = await Promise.all([
+        fetch(`/api/expenses?tripId=${encodeURIComponent(ledger.trip.id)}`),
+        fetch(`/api/package?tripId=${encodeURIComponent(ledger.trip.id)}`),
+      ]);
+      if (expRes.ok) {
+        const next: ExpenseLedgerPayload = await expRes.json();
         setLedger(next);
+      }
+      if (pkgRes.ok) {
+        const pkg = await pkgRes.json();
+        setPackageTracker(pkg);
       }
     } catch {
       // Silent retry next interval
@@ -156,6 +170,8 @@ export function ExpensesWorkspace({
         event.type === "expense_created" ||
         event.type === "expense_deleted" ||
         event.type === "expense_settled" ||
+        event.type === "expense_reset" ||
+        event.type === "package_updated" ||
         event.type === "member_joined" ||
         event.type === "member_updated"
       ) {
@@ -163,6 +179,8 @@ export function ExpensesWorkspace({
           toast.info(
             `${event.actorName} added expense "${String(event.payload.title)}"`
           );
+        } else if (event.type === "expense_reset") {
+          toast.info(`${event.actorName} reset all trip expenses`);
         }
         refreshLedger();
       }
@@ -319,6 +337,28 @@ export function ExpensesWorkspace({
     }
   };
 
+  const handleResetAllExpenses = async () => {
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/expenses/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tripId: ledger.trip.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Could not reset expenses");
+      }
+      toast.success("All trip expenses and settlements have been cleared");
+      setResetConfirmOpen(false);
+      await refreshLedger();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Reset failed");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const myBalance = ledger.currentMember
     ? ledger.balances.find((b) => b.memberId === ledger.currentMember!.id)
     : null;
@@ -362,7 +402,7 @@ export function ExpensesWorkspace({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -374,6 +414,17 @@ export function ExpensesWorkspace({
               />
               <span className="hidden sm:inline">Sync</span>
             </Button>
+            {ledger.isSuperAdmin &&
+              (ledger.expenses.length > 0 || ledger.settlements.length > 0) && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setResetConfirmOpen(true)}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Reset Expenses
+                </Button>
+              )}
             <Button
               size="lg"
               onClick={openAddDialog}
@@ -531,6 +582,15 @@ export function ExpensesWorkspace({
           )}
         </CardContent>
       </Card>
+
+      {/* Package Price Tracker */}
+      {packageTracker && (
+        <PackageTracker
+          initialSummary={packageTracker}
+          isSuperAdmin={ledger.isSuperAdmin}
+          onUpdated={setPackageTracker}
+        />
+      )}
 
       {/* Member Balances */}
       <Card>
@@ -961,6 +1021,38 @@ export function ExpensesWorkspace({
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reset All Expenses Confirmation Dialog (Super Admin) */}
+      <Dialog open={resetConfirmOpen} onOpenChange={setResetConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reset All Trip Expenses</DialogTitle>
+            <DialogDescription>
+              This will permanently clear all{" "}
+              <strong>{ledger.expenses.length}</strong> logged expenses and{" "}
+              <strong>{ledger.settlements.length}</strong> settlements,
+              resetting every traveler&apos;s Splitwise balance to ₹0. This
+              cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setResetConfirmOpen(false)}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleResetAllExpenses}
+              disabled={submitting}
+            >
+              {submitting ? "Resetting..." : "Yes, Clear All Expenses"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

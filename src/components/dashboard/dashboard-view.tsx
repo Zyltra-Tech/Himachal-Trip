@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { useTripRealtime } from "@/hooks/use-trip-realtime";
 import { DestinationShowcase } from "@/components/winter/destination-cards";
+import { PackageTracker } from "@/components/winter/package-tracker";
+import type { PackageTrackerSummary } from "@/lib/services/package-installments";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,6 +52,7 @@ interface DashboardViewProps {
     activeTokenCount: number;
     progress: TripProgressSummary;
     weatherBySlug?: WeatherBySlug;
+    packageTracker: PackageTrackerSummary;
     recentActivities: ActivityItem[];
   };
 }
@@ -57,14 +60,18 @@ interface DashboardViewProps {
 export function DashboardView({ initialData }: DashboardViewProps) {
   const [progress, setProgress] = useState(initialData.progress);
   const [activities, setActivities] = useState(initialData.recentActivities);
+  const [packageTracker, setPackageTracker] = useState(
+    initialData.packageTracker
+  );
 
   const syncDashboard = useCallback(async () => {
     try {
-      const [boardRes, actRes] = await Promise.all([
+      const [boardRes, actRes, pkgRes] = await Promise.all([
         fetch(`/api/checklist?tripId=${encodeURIComponent(initialData.tripId)}`),
         fetch(
           `/api/activities?tripId=${encodeURIComponent(initialData.tripId)}&limit=8`
         ),
+        fetch(`/api/package?tripId=${encodeURIComponent(initialData.tripId)}`),
       ]);
       if (boardRes.ok) {
         const boardData = await boardRes.json();
@@ -73,6 +80,10 @@ export function DashboardView({ initialData }: DashboardViewProps) {
       if (actRes.ok) {
         const actData = await actRes.json();
         setActivities(actData.activities);
+      }
+      if (pkgRes.ok) {
+        const pkgData = await pkgRes.json();
+        setPackageTracker(pkgData);
       }
     } catch {
       // Silent background sync failure; next cycle retries
@@ -365,6 +376,13 @@ export function DashboardView({ initialData }: DashboardViewProps) {
           </CardContent>
         </Card>
       </div>
+
+      {/* Package Price Tracking */}
+      <PackageTracker
+        initialSummary={packageTracker}
+        isSuperAdmin={initialData.isSuperAdmin}
+        onUpdated={setPackageTracker}
+      />
 
       {/* Destinations Overview */}
       <div className="space-y-4">

@@ -1,5 +1,6 @@
 import { getAuthenticatedPageContext } from "@/lib/page-context";
 import { getTripExpenseLedger } from "@/lib/services/expenses";
+import { getPackageTrackerSummary } from "@/lib/services/package-installments";
 import { AppShell } from "@/components/layout/app-shell";
 import { ExpensesWorkspace } from "@/components/expenses/expenses-workspace";
 
@@ -7,7 +8,10 @@ export const dynamic = "force-dynamic";
 
 export default async function ExpensesPage() {
   const ctx = await getAuthenticatedPageContext();
-  const ledger = await getTripExpenseLedger(ctx.trip.id);
+  const [ledger, packageTracker] = await Promise.all([
+    getTripExpenseLedger(ctx.trip.id),
+    getPackageTrackerSummary(ctx.trip.id),
+  ]);
 
   return (
     <AppShell
@@ -19,6 +23,7 @@ export default async function ExpensesPage() {
       }}
     >
       <ExpensesWorkspace
+        initialPackageTracker={packageTracker}
         initialLedger={{
           trip: { id: ctx.trip.id, name: ctx.trip.name },
           isSuperAdmin: ctx.isSuperAdmin,
