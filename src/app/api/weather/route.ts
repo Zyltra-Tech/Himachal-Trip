@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getLiveDestinationWeather } from "@/lib/weather";
 
-export const revalidate = 900;
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   const weather = await getLiveDestinationWeather();
