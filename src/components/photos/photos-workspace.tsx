@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import {
   Camera,
@@ -395,16 +396,39 @@ export function PhotosWorkspace({
         </CardHeader>
         <CardContent className="space-y-4">
           {!data.drive.connected ? (
-            <div className="rounded-xl border border-dashed border-[var(--border)] p-6 text-center space-y-2">
+            <div className="rounded-xl border border-dashed border-[var(--border)] p-6 text-center space-y-3">
               <FolderOpen className="h-8 w-8 text-sky-500 mx-auto" />
-              <p className="text-sm font-bold">
-                Google Drive is not connected yet
-              </p>
-              <p className="text-xs text-[var(--muted-foreground)] max-w-md mx-auto">
-                {isSuperAdmin
-                  ? "Go to Super Admin → Connect Google Drive to automatically create your shared Himachal trip images folder."
-                  : "Ask the Super Admin to connect Google Drive in the Super Admin panel before uploading photos."}
-              </p>
+              <div className="space-y-1">
+                <p className="text-sm font-bold">
+                  Google Drive is not connected yet
+                </p>
+                <p className="text-xs text-[var(--muted-foreground)] max-w-md mx-auto">
+                  {isSuperAdmin
+                    ? data.drive.oauthConfigured
+                      ? 'Connect your Google Drive now to automatically create the shared "Himachal trip images" folder.'
+                      : "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env and restart the dev server, then connect Google Drive."
+                    : "Ask the Super Admin to connect Google Drive in the Super Admin panel before uploading photos."}
+                </p>
+              </div>
+              {isSuperAdmin && (
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  {data.drive.oauthConfigured ? (
+                    <Button asChild size="sm">
+                      <a
+                        href={`/api/drive/connect?tripId=${encodeURIComponent(
+                          data.tripId
+                        )}`}
+                      >
+                        <FolderOpen className="h-4 w-4" />
+                        Connect Google Drive
+                      </a>
+                    </Button>
+                  ) : null}
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/admin">Open Super Admin</Link>
+                  </Button>
+                </div>
+              )}
             </div>
           ) : !canUpload ? (
             <div className="rounded-xl border border-dashed border-[var(--border)] p-5 text-center text-sm text-[var(--muted-foreground)]">
