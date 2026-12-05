@@ -98,6 +98,8 @@ export function SuperAdminPanel({
     initialDriveStatus.rootFolderName
   );
   const [savingDrive, setSavingDrive] = useState(false);
+  const [disconnectDriveConfirmOpen, setDisconnectDriveConfirmOpen] =
+    useState(false);
   const [copiedDriveLink, setCopiedDriveLink] = useState(false);
 
   const handleSaveDriveSettings = async (patch?: {
@@ -147,6 +149,7 @@ export function SuperAdminPanel({
         rootFolderId: null,
         rootFolderUrl: null,
       }));
+      setDisconnectDriveConfirmOpen(false);
       toast.success("Google Drive disconnected");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Disconnect failed");
@@ -314,11 +317,23 @@ export function SuperAdminPanel({
               <Link href="/photos">Open Trip Photos</Link>
             </Button>
             {driveStatus.connected ? (
-              <Button asChild size="sm" variant="outline">
-                <a href={`/api/drive/connect?tripId=${encodeURIComponent(trip.id)}`}>
-                  Reconnect Drive
-                </a>
-              </Button>
+              <>
+                <Button asChild size="sm" variant="outline">
+                  <a href={`/api/drive/connect?tripId=${encodeURIComponent(trip.id)}`}>
+                    Reconnect Drive
+                  </a>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  disabled={savingDrive}
+                  onClick={() => setDisconnectDriveConfirmOpen(true)}
+                >
+                  <Unlink className="h-4 w-4" />
+                  Disconnect Drive
+                </Button>
+              </>
             ) : driveStatus.oauthConfigured ? (
               <Button asChild size="sm">
                 <a href={`/api/drive/connect?tripId=${encodeURIComponent(trip.id)}`}>
@@ -394,16 +409,6 @@ export function SuperAdminPanel({
                       </Button>
                     </>
                   )}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    disabled={savingDrive}
-                    onClick={handleDisconnectDrive}
-                  >
-                    <Unlink className="h-4 w-4" />
-                    Disconnect
-                  </Button>
                 </div>
               </div>
 
@@ -626,6 +631,39 @@ export function SuperAdminPanel({
               disabled={resettingExpenses}
             >
               {resettingExpenses ? "Resetting..." : "Yes, Reset All Expenses"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={disconnectDriveConfirmOpen}
+        onOpenChange={setDisconnectDriveConfirmOpen}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Disconnect Google Drive?</DialogTitle>
+            <DialogDescription>
+              Members will not be able to upload new photos until you reconnect
+              a Google Drive account. Existing photos already saved inside{" "}
+              <strong>{driveStatus.rootFolderName}</strong> will remain safe in
+              your Google Drive.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDisconnectDriveConfirmOpen(false)}
+              disabled={savingDrive}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDisconnectDrive}
+              disabled={savingDrive}
+            >
+              {savingDrive ? "Disconnecting..." : "Yes, Disconnect Drive"}
             </Button>
           </DialogFooter>
         </DialogContent>

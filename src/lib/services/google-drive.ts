@@ -5,6 +5,7 @@ import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { AccessContext, AuthorizationError } from "@/lib/auth-guards";
 
 export const DEFAULT_DRIVE_ROOT_FOLDER = "Himachal trip images";
+export const DRIVE_OAUTH_STATE_COOKIE = "himachal_drive_oauth_state";
 export const DRIVE_OAUTH_SCOPES = [
   "https://www.googleapis.com/auth/drive.file",
   "https://www.googleapis.com/auth/userinfo.email",
@@ -889,7 +890,29 @@ export async function disconnectGoogleDrive(ctx: AccessContext) {
     );
   }
 
+  const existing = await prisma.driveConnection.findUnique({
+    where: { tripId: ctx.trip.id },
+  });
+
+  if (existing) {
+    try {
+      const secret = getDriveEncryptionSecret();
+      const refreshToken = decryptSecret(existing.encryptedRefreshToken, secret);
+      if (refreshToken) {
+        await fetch(
+          `https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(
+            refreshToken
+          )}`,
+          { method: "POST" }
+        );
+      }
+    } catch {
+      // Best-effort revocation; always disconnect local link cleanly
+    }
+  }
+
   await prisma.$transaction(async (tx) => {
+    await tx.driveMemberFolder.deleteMany({ where: { tripId: ctx.trip.id } });
     await tx.driveConnection.deleteMany({ where: { tripId: ctx.trip.id } });
     await tx.activityLog.create({
       data: {

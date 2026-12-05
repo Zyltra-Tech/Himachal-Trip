@@ -137,6 +137,13 @@ const { state, prismaMock } = vi.hoisted(() => {
         state.db.driveMemberFolders.push(row);
         return row;
       },
+      deleteMany: async ({ where }: { where?: Record<string, unknown> }) => {
+        const before = state.db.driveMemberFolders.length;
+        state.db.driveMemberFolders = state.db.driveMemberFolders.filter(
+          (f) => !matchesWhere(f, where)
+        );
+        return { count: before - state.db.driveMemberFolders.length };
+      },
     },
     tripPhoto: {
       findUnique: async ({ where }: { where: Record<string, unknown> }) =>
@@ -188,7 +195,10 @@ import {
   POST as uploadPhotoHandler,
 } from "@/app/api/drive/photos/route";
 import { DELETE as deletePhotoHandler } from "@/app/api/drive/photos/[photoId]/route";
-import { PATCH as patchDriveSettingsHandler } from "@/app/api/drive/settings/route";
+import {
+  DELETE as disconnectDriveHandler,
+  PATCH as patchDriveSettingsHandler,
+} from "@/app/api/drive/settings/route";
 import {
   getDriveEncryptionSecret,
   sanitizeDriveFolderName,
@@ -518,5 +528,30 @@ describe("Google Drive Photo Album & Per-Member Subfolders", () => {
     expect(listData.folders).toHaveLength(1);
     expect(listData.folders[0].folderName).toBe("Aman");
     expect(listData.photos).toHaveLength(2);
+
+    // Regular member cannot disconnect Google Drive; Super Admin can
+    const memberDisconnect = await disconnectDriveHandler(
+      new NextRequest(
+        `http://localhost:3000/api/drive/settings?tripId=${tripId}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${amanToken}` },
+        }
+      )
+    );
+    expect(memberDisconnect.status).toBe(403);
+
+    const adminDisconnect = await disconnectDriveHandler(
+      new NextRequest(
+        `http://localhost:3000/api/drive/settings?tripId=${tripId}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${adminToken}` },
+        }
+      )
+    );
+    expect(adminDisconnect.status).toBe(200);
+    expect(state.db.driveConnections).toHaveLength(0);
+    expect(state.db.driveMemberFolders).toHaveLength(0);
   });
 });

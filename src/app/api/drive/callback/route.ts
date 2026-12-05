@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/lib/auth-guards";
 import { timingSafeSecretCompare, verifySignedPayload } from "@/lib/crypto";
 import {
+  DRIVE_OAUTH_STATE_COOKIE,
   exchangeCodeForDriveTokens,
   getDriveEncryptionSecret,
   getGoogleOAuthConfig,
@@ -9,7 +10,6 @@ import {
   saveGoogleDriveConnection,
 } from "@/lib/services/google-drive";
 import { publishTripEvent } from "@/lib/realtime";
-import { DRIVE_OAUTH_STATE_COOKIE } from "@/app/api/drive/connect/route";
 
 export const dynamic = "force-dynamic";
 

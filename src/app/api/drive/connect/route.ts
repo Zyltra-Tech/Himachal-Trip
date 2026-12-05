@@ -3,14 +3,13 @@ import { handleApiError, requireSuperAdmin } from "@/lib/auth-guards";
 import { generateSecureToken, signPayload } from "@/lib/crypto";
 import {
   buildGoogleDriveAuthUrl,
+  DRIVE_OAUTH_STATE_COOKIE,
   getDriveEncryptionSecret,
   getGoogleOAuthConfig,
   resolveAppBaseUrl,
 } from "@/lib/services/google-drive";
 
 export const dynamic = "force-dynamic";
-
-export const DRIVE_OAUTH_STATE_COOKIE = "himachal_drive_oauth_state";
 
 export async function GET(request: NextRequest) {
   try {
