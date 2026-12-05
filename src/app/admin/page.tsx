@@ -2,13 +2,18 @@ import { prisma } from "@/lib/prisma";
 import { getAuthenticatedPageContext } from "@/lib/page-context";
 import { getTripChecklistBoard } from "@/lib/services/checklist";
 import { getPackageTrackerSummary } from "@/lib/services/package-installments";
+import { getTripPhotosWorkspaceData } from "@/lib/services/google-drive";
 import { AppShell } from "@/components/layout/app-shell";
 import { ForbiddenState } from "@/components/layout/forbidden-state";
 import { SuperAdminPanel } from "@/components/admin/super-admin-panel";
 
 export const dynamic = "force-dynamic";
 
-export default async function SuperAdminPage() {
+export default async function SuperAdminPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ driveConnected?: string; driveError?: string }>;
+}) {
   const ctx = await getAuthenticatedPageContext();
 
   if (!ctx.isSuperAdmin) {
@@ -29,7 +34,8 @@ export default async function SuperAdminPage() {
     );
   }
 
-  const [board, activeTokenCount, packageTracker, expenseCount] =
+  const resolvedSearch = searchParams ? await searchParams : {};
+  const [board, activeTokenCount, packageTracker, expenseCount, photosData] =
     await Promise.all([
       getTripChecklistBoard(ctx.trip.id),
       prisma.tripMember.count({
@@ -42,6 +48,7 @@ export default async function SuperAdminPage() {
       }),
       getPackageTrackerSummary(ctx.trip.id),
       prisma.expense.count({ where: { tripId: ctx.trip.id } }),
+      getTripPhotosWorkspaceData(ctx.trip.id),
     ]);
 
   return (
@@ -68,6 +75,22 @@ export default async function SuperAdminPage() {
         activeTokenCount={activeTokenCount}
         packageTracker={packageTracker}
         expenseCount={expenseCount}
+        initialDriveStatus={photosData.drive}
+        photoCount={photosData.photos.length}
+        driveNotice={
+          resolvedSearch.driveConnected
+            ? {
+                type: "success",
+                message:
+                  'Google Drive connected! Root folder "Himachal trip images" is ready.',
+              }
+            : resolvedSearch.driveError
+            ? {
+                type: "error",
+                message: resolvedSearch.driveError,
+              }
+            : null
+        }
       />
     </AppShell>
   );

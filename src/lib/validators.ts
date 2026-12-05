@@ -155,3 +155,26 @@ export const toggleInstallmentSchema = z.object({
   installmentId: z.string().uuid("Valid installment ID is required"),
   isPaid: z.boolean(),
 });
+
+export const driveSettingsSchema = z.object({
+  tripId: z.string().uuid().optional(),
+  rootFolderName: z
+    .string()
+    .trim()
+    .min(2, "Folder name must be at least 2 characters")
+    .max(80, "Folder name must be 80 characters or fewer")
+    .optional(),
+  isPublicAccess: z.boolean().optional(),
+  allowMemberUploads: z.boolean().optional(),
+});
+
+export const photoUploadMetaSchema = z.object({
+  tripId: z.string().uuid().optional(),
+  destinationTag: z
+    .string()
+    .trim()
+    .min(2)
+    .max(40)
+    .default("General"),
+  caption: z.string().trim().max(200).optional().or(z.literal("")),
+});

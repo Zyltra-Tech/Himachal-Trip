@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Activity,
   ArrowRight,
+  Camera,
   CheckSquare,
   FolderKanban,
   KeyRound,
@@ -148,6 +149,12 @@ export function DashboardView({ initialData }: DashboardViewProps) {
               <Link href="/expenses">
                 <Wallet className="h-4 w-4" />
                 Split Expenses
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg">
+              <Link href="/photos">
+                <Camera className="h-4 w-4" />
+                Trip Photos
               </Link>
             </Button>
             {initialData.isSuperAdmin && (

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   CheckSquare,
+  Camera,
   Wallet,
   Users,
   History,
@@ -51,6 +52,7 @@ export function AppShell({
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, adminOnly: false },
     { href: "/checklist", label: "Checklist", icon: CheckSquare, adminOnly: false },
     { href: "/expenses", label: "Expenses", icon: Wallet, adminOnly: false },
+    { href: "/photos", label: "Trip Photos", icon: Camera, adminOnly: false },
     {
       href: "/members",
       label: isSuperAdmin ? "Members & Links" : "Members",
@@ -66,6 +68,7 @@ export function AppShell({
     { href: "/dashboard", label: "Home", icon: LayoutDashboard },
     { href: "/checklist", label: "Checklist", icon: CheckSquare },
     { href: "/expenses", label: "Expenses", icon: Wallet },
+    { href: "/photos", label: "Photos", icon: Camera },
     { href: "/members", label: "Members", icon: Users },
   ];
 
@@ -274,7 +277,7 @@ export function AppShell({
           aria-label="Mobile quick navigation"
           className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl px-2 py-1.5"
         >
-          <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+          <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
             {mobileBottomItems.map((item) => {
               const Icon = item.icon;
               const active =

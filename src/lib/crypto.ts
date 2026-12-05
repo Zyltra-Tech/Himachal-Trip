@@ -72,3 +72,44 @@ export function verifySignedPayload<T extends { exp?: number }>(
     return null;
   }
 }
+
+function deriveEncryptionKey(secret: string): Buffer {
+  return crypto.createHash("sha256").update(secret).digest();
+}
+
+/**
+ * Encrypts a sensitive token (e.g. Google OAuth refresh token) with AES-256-GCM.
+ */
+export function encryptSecret(plaintext: string, secret: string): string {
+  const key = deriveEncryptionKey(secret);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([
+    cipher.update(plaintext, "utf8"),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
+}
+
+/**
+ * Decrypts a value created by encryptSecret. Returns null if tampered or invalid.
+ */
+export function decryptSecret(ciphertext: string, secret: string): string | null {
+  const parts = ciphertext.split(".");
+  if (parts.length !== 3) return null;
+  const [ivB64, tagB64, dataB64] = parts;
+  if (!ivB64 || !tagB64 || !dataB64) return null;
+  try {
+    const key = deriveEncryptionKey(secret);
+    const iv = Buffer.from(ivB64, "base64url");
+    const tag = Buffer.from(tagB64, "base64url");
+    const data = Buffer.from(dataB64, "base64url");
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
+  }
+}

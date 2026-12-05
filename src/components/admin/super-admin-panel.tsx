@@ -4,17 +4,25 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
+  Camera,
+  Check,
   CheckSquare,
+  Copy,
+  ExternalLink,
+  FolderOpen,
   KeyRound,
   RotateCcw,
   Save,
   Settings,
   ShieldCheck,
+  Unlink,
   Users,
   Wallet,
 } from "lucide-react";
 import { PackageTracker } from "@/components/winter/package-tracker";
 import type { PackageTrackerSummary } from "@/lib/services/package-installments";
+import type { DriveStatusDTO } from "@/lib/services/google-drive";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -43,6 +51,9 @@ export function SuperAdminPanel({
   activeTokenCount,
   packageTracker,
   expenseCount,
+  initialDriveStatus,
+  photoCount,
+  driveNotice,
 }: {
   trip: {
     id: string;
@@ -58,6 +69,9 @@ export function SuperAdminPanel({
   activeTokenCount: number;
   packageTracker: PackageTrackerSummary;
   expenseCount: number;
+  initialDriveStatus: DriveStatusDTO;
+  photoCount: number;
+  driveNotice?: { type: "success" | "error"; message: string } | null;
 }) {
   const [name, setName] = useState(trip.name);
   const [subtitle, setSubtitle] = useState(trip.subtitle || "");
@@ -78,6 +92,76 @@ export function SuperAdminPanel({
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [resettingExpenses, setResettingExpenses] = useState(false);
   const [localExpenseCount, setLocalExpenseCount] = useState(expenseCount);
+  const [driveStatus, setDriveStatus] =
+    useState<DriveStatusDTO>(initialDriveStatus);
+  const [driveFolderName, setDriveFolderName] = useState(
+    initialDriveStatus.rootFolderName
+  );
+  const [savingDrive, setSavingDrive] = useState(false);
+  const [copiedDriveLink, setCopiedDriveLink] = useState(false);
+
+  const handleSaveDriveSettings = async (patch?: {
+    isPublicAccess?: boolean;
+    allowMemberUploads?: boolean;
+    rootFolderName?: string;
+  }) => {
+    setSavingDrive(true);
+    try {
+      const res = await fetch("/api/drive/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tripId: trip.id,
+          ...patch,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Could not update Drive settings");
+      }
+      setDriveStatus(json.drive);
+      setDriveFolderName(json.drive.rootFolderName);
+      toast.success("Google Drive settings updated");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Update failed");
+    } finally {
+      setSavingDrive(false);
+    }
+  };
+
+  const handleDisconnectDrive = async () => {
+    setSavingDrive(true);
+    try {
+      const res = await fetch(
+        `/api/drive/settings?tripId=${encodeURIComponent(trip.id)}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Could not disconnect Google Drive");
+      }
+      setDriveStatus((prev) => ({
+        ...prev,
+        connected: false,
+        connectedEmail: null,
+        rootFolderId: null,
+        rootFolderUrl: null,
+      }));
+      toast.success("Google Drive disconnected");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Disconnect failed");
+    } finally {
+      setSavingDrive(false);
+    }
+  };
+
+  const handleCopyDriveAlbum = async () => {
+    if (!driveStatus.rootFolderUrl) return;
+    await navigator.clipboard.writeText(driveStatus.rootFolderUrl);
+    setCopiedDriveLink(true);
+    toast.success("Public Google Drive link copied!");
+    setTimeout(() => setCopiedDriveLink(false), 2000);
+  };
 
   const handleResetExpenses = async () => {
     setResettingExpenses(true);
@@ -204,6 +288,190 @@ export function SuperAdminPanel({
 
       {/* Package Price Installments Control */}
       <PackageTracker initialSummary={packageTracker} isSuperAdmin />
+
+      {/* Google Drive Photo Album Integration */}
+      <Card>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <Badge variant={driveStatus.connected ? "success" : "outline"}>
+                {driveStatus.connected ? "Connected" : "Not Connected"}
+              </Badge>
+              <Badge variant="secondary">{photoCount} Uploaded Photos</Badge>
+            </div>
+            <CardTitle className="flex items-center gap-2">
+              <Camera className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+              Google Drive Trip Photo Album
+            </CardTitle>
+            <CardDescription>
+              Connect your Google Drive once. Every member&apos;s uploads
+              automatically go inside{" "}
+              <strong>{driveStatus.rootFolderName}/&lt;Member Name&gt;</strong>.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/photos">Open Trip Photos</Link>
+            </Button>
+            {driveStatus.connected ? (
+              <Button asChild size="sm" variant="outline">
+                <a href={`/api/drive/connect?tripId=${encodeURIComponent(trip.id)}`}>
+                  Reconnect Drive
+                </a>
+              </Button>
+            ) : driveStatus.oauthConfigured ? (
+              <Button asChild size="sm">
+                <a href={`/api/drive/connect?tripId=${encodeURIComponent(trip.id)}`}>
+                  <FolderOpen className="h-4 w-4" />
+                  Connect Google Drive
+                </a>
+              </Button>
+            ) : (
+              <Button type="button" size="sm" disabled>
+                <FolderOpen className="h-4 w-4" />
+                Connect Google Drive
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {driveNotice && (
+            <div
+              className={
+                driveNotice.type === "success"
+                  ? "rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 p-3 text-xs font-medium text-emerald-800 dark:text-emerald-200"
+                  : "rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/30 p-3 text-xs font-medium text-rose-800 dark:text-rose-200"
+              }
+            >
+              {driveNotice.message}
+            </div>
+          )}
+
+          {!driveStatus.oauthConfigured && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50/80 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-200">
+              <code>GOOGLE_CLIENT_ID</code> and{" "}
+              <code>GOOGLE_CLIENT_SECRET</code> are not configured in server
+              environment variables yet.
+            </div>
+          )}
+
+          {driveStatus.connected && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-[var(--border)] bg-white/60 dark:bg-slate-900/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5 min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Connected Google Account
+                  </p>
+                  <p className="text-sm font-bold truncate">
+                    {driveStatus.connectedEmail || "Google Drive Authorized"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {driveStatus.rootFolderUrl && (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleCopyDriveAlbum}
+                      >
+                        {copiedDriveLink ? (
+                          <Check className="h-4 w-4 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                        Copy Public Link
+                      </Button>
+                      <Button asChild size="sm" variant="secondary">
+                        <a
+                          href={driveStatus.rootFolderUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                          Open Folder
+                        </a>
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={savingDrive}
+                    onClick={handleDisconnectDrive}
+                  >
+                    <Unlink className="h-4 w-4" />
+                    Disconnect
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-white/60 dark:bg-slate-900/50 p-3.5">
+                  <div className="pr-3">
+                    <p className="text-sm font-semibold">
+                      Public View Folder Access
+                    </p>
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      Anyone with the Drive folder link can view photos
+                    </p>
+                  </div>
+                  <Switch
+                    disabled={savingDrive}
+                    checked={driveStatus.isPublicAccess}
+                    onCheckedChange={(checked) =>
+                      handleSaveDriveSettings({ isPublicAccess: checked })
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-white/60 dark:bg-slate-900/50 p-3.5">
+                  <div className="pr-3">
+                    <p className="text-sm font-semibold">
+                      Allow Members to Upload
+                    </p>
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      Each traveler uploads into their own named folder
+                    </p>
+                  </div>
+                  <Switch
+                    disabled={savingDrive}
+                    checked={driveStatus.allowMemberUploads}
+                    onCheckedChange={(checked) =>
+                      handleSaveDriveSettings({ allowMemberUploads: checked })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
+                <div className="flex-1 space-y-1.5">
+                  <Label htmlFor="drive-root-folder">Root Drive Folder Name</Label>
+                  <Input
+                    id="drive-root-folder"
+                    value={driveFolderName}
+                    onChange={(e) => setDriveFolderName(e.target.value)}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={savingDrive || !driveFolderName.trim()}
+                  onClick={() =>
+                    handleSaveDriveSettings({
+                      rootFolderName: driveFolderName.trim(),
+                    })
+                  }
+                >
+                  <Save className="h-4 w-4" />
+                  Save Folder Name
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Expense Management & Reset */}
       <Card>

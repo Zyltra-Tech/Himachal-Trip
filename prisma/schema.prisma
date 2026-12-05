@@ -41,8 +41,11 @@ model Trip {
   activities  ActivityLog[]
   expenses     Expense[]
   shares       ExpenseShare[]
-  settlements  ExpenseSettlement[]
-  installments PackageInstallment[]
+  settlements     ExpenseSettlement[]
+  installments    PackageInstallment[]
+  driveConnection DriveConnection?
+  driveFolders    DriveMemberFolder[]
+  photos          TripPhoto[]
 
   @@index([slug])
   @@index([isDefault])
@@ -72,6 +75,8 @@ model TripMember {
   expenseShares      ExpenseShare[]
   settlementsFrom    ExpenseSettlement[]  @relation("SettlementFrom")
   settlementsTo      ExpenseSettlement[]  @relation("SettlementTo")
+  driveFolders       DriveMemberFolder[]
+  uploadedPhotos     TripPhoto[]
 
   @@unique([tripId, displayName])
   @@index([tripId, status])
@@ -246,4 +251,62 @@ model PackageInstallment {
 
   @@unique([tripId, stepNumber])
   @@index([tripId, stepNumber])
+}
+
+model DriveConnection {
+  id                   String    @id @default(uuid()) @db.Uuid
+  tripId               String    @unique @db.Uuid
+  connectedEmail       String?
+  encryptedRefreshToken String   @db.Text
+  encryptedAccessToken String?   @db.Text
+  accessTokenExpiresAt DateTime?
+  rootFolderId         String?
+  rootFolderName       String    @default("Himachal trip images")
+  rootFolderUrl        String?
+  isPublicAccess       Boolean   @default(true)
+  allowMemberUploads   Boolean   @default(true)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+}
+
+model DriveMemberFolder {
+  id             String   @id @default(uuid()) @db.Uuid
+  tripId         String   @db.Uuid
+  memberId       String?  @db.Uuid
+  folderName     String
+  driveFolderId  String
+  driveFolderUrl String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  trip   Trip        @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  member TripMember? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+
+  @@unique([tripId, folderName])
+  @@index([tripId, memberId])
+}
+
+model TripPhoto {
+  id                 String   @id @default(uuid()) @db.Uuid
+  tripId             String   @db.Uuid
+  uploadedByMemberId String?  @db.Uuid
+  uploaderName       String
+  destinationTag     String   @default("General")
+  caption            String?
+  fileName           String
+  mimeType           String
+  sizeBytes          Int
+  driveFileId        String   @unique
+  driveFolderId      String
+  driveWebViewUrl    String
+  driveThumbnailUrl  String?
+  createdAt          DateTime @default(now())
+
+  trip             Trip        @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  uploadedByMember TripMember? @relation(fields: [uploadedByMemberId], references: [id], onDelete: SetNull)
+
+  @@index([tripId, createdAt(sort: Desc)])
+  @@index([tripId, uploaderName])
 }

@@ -18,7 +18,10 @@ export interface TripRealtimeEvent {
     | "expense_deleted"
     | "expense_settled"
     | "expense_reset"
-    | "package_updated";
+    | "package_updated"
+    | "photo_uploaded"
+    | "photo_deleted"
+    | "drive_updated";
   tripId: string;
   actorName: string;
   timestamp: string;
