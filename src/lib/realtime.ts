@@ -21,7 +21,9 @@ export interface TripRealtimeEvent {
     | "package_updated"
     | "photo_uploaded"
     | "photo_deleted"
-    | "drive_updated";
+    | "drive_updated"
+    | "wallet_updated"
+    | "wallet_reset";
   tripId: string;
   actorName: string;
   timestamp: string;

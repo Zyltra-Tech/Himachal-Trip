@@ -3,6 +3,7 @@ import { getAuthenticatedPageContext } from "@/lib/page-context";
 import { getTripChecklistBoard } from "@/lib/services/checklist";
 import { getPackageTrackerSummary } from "@/lib/services/package-installments";
 import { getTripPhotosWorkspaceData } from "@/lib/services/google-drive";
+import { getGroupWalletSummary } from "@/lib/services/wallet";
 import { AppShell } from "@/components/layout/app-shell";
 import { ForbiddenState } from "@/components/layout/forbidden-state";
 import { SuperAdminPanel } from "@/components/admin/super-admin-panel";
@@ -35,7 +36,7 @@ export default async function SuperAdminPage({
   }
 
   const resolvedSearch = searchParams ? await searchParams : {};
-  const [board, activeTokenCount, packageTracker, expenseCount, photosData] =
+  const [board, activeTokenCount, packageTracker, expenseCount, photosData, walletSummary] =
     await Promise.all([
       getTripChecklistBoard(ctx.trip.id),
       prisma.tripMember.count({
@@ -49,6 +50,7 @@ export default async function SuperAdminPage({
       getPackageTrackerSummary(ctx.trip.id),
       prisma.expense.count({ where: { tripId: ctx.trip.id } }),
       getTripPhotosWorkspaceData(ctx.trip.id),
+      getGroupWalletSummary(ctx.trip.id),
     ]);
 
   return (
@@ -74,6 +76,7 @@ export default async function SuperAdminPage({
         progress={board.progress}
         activeTokenCount={activeTokenCount}
         packageTracker={packageTracker}
+        walletSummary={walletSummary}
         expenseCount={expenseCount}
         initialDriveStatus={photosData.drive}
         photoCount={photosData.photos.length}

@@ -28,7 +28,9 @@ import {
 import { useTripRealtime } from "@/hooks/use-trip-realtime";
 import type { TripRealtimeEvent } from "@/lib/realtime";
 import type { PackageTrackerSummary } from "@/lib/services/package-installments";
+import type { GroupWalletSummary } from "@/lib/services/wallet";
 import { PackageTracker } from "@/components/winter/package-tracker";
+import { GroupWalletCard } from "@/components/expenses/group-wallet-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -102,14 +104,19 @@ const EXPENSE_CATEGORIES = [
 export function ExpensesWorkspace({
   initialLedger,
   initialPackageTracker,
+  initialWalletSummary,
 }: {
   initialLedger: ExpenseLedgerPayload;
   initialPackageTracker?: PackageTrackerSummary;
+  initialWalletSummary?: GroupWalletSummary;
 }) {
   const [ledger, setLedger] = useState<ExpenseLedgerPayload>(initialLedger);
   const [packageTracker, setPackageTracker] = useState<
     PackageTrackerSummary | undefined
   >(initialPackageTracker);
+  const [walletSummary, setWalletSummary] = useState<
+    GroupWalletSummary | undefined
+  >(initialWalletSummary);
   const [syncing, setSyncing] = useState(false);
   const [activeTab, setActiveTab] = useState<"expenses" | "settlements">(
     "expenses"
@@ -145,9 +152,10 @@ export function ExpensesWorkspace({
   const refreshLedger = useCallback(async () => {
     setSyncing(true);
     try {
-      const [expRes, pkgRes] = await Promise.all([
+      const [expRes, pkgRes, walletRes] = await Promise.all([
         fetch(`/api/expenses?tripId=${encodeURIComponent(ledger.trip.id)}`),
         fetch(`/api/package?tripId=${encodeURIComponent(ledger.trip.id)}`),
+        fetch(`/api/wallet?tripId=${encodeURIComponent(ledger.trip.id)}`),
       ]);
       if (expRes.ok) {
         const next: ExpenseLedgerPayload = await expRes.json();
@@ -156,6 +164,10 @@ export function ExpensesWorkspace({
       if (pkgRes.ok) {
         const pkg = await pkgRes.json();
         setPackageTracker(pkg);
+      }
+      if (walletRes.ok) {
+        const wallet = await walletRes.json();
+        setWalletSummary(wallet);
       }
     } catch {
       // Silent retry next interval
@@ -172,6 +184,8 @@ export function ExpensesWorkspace({
         event.type === "expense_settled" ||
         event.type === "expense_reset" ||
         event.type === "package_updated" ||
+        event.type === "wallet_updated" ||
+        event.type === "wallet_reset" ||
         event.type === "member_joined" ||
         event.type === "member_updated"
       ) {
@@ -494,6 +508,15 @@ export function ExpensesWorkspace({
           </div>
         </div>
       </div>
+
+      {/* Shared Group Wallet */}
+      {walletSummary && (
+        <GroupWalletCard
+          initialSummary={walletSummary}
+          isSuperAdmin={ledger.isSuperAdmin}
+          onUpdated={setWalletSummary}
+        />
+      )}
 
       {/* Who Owes Whom + WhatsApp Reminders */}
       <Card>

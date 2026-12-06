@@ -18,6 +18,11 @@ enum MemberStatus {
   REMOVED
 }
 
+enum WalletTxType {
+  TOP_UP
+  DEDUCTION
+}
+
 model Trip {
   id                        String    @id @default(uuid()) @db.Uuid
   name                      String
@@ -43,9 +48,10 @@ model Trip {
   shares       ExpenseShare[]
   settlements     ExpenseSettlement[]
   installments    PackageInstallment[]
-  driveConnection DriveConnection?
-  driveFolders    DriveMemberFolder[]
-  photos          TripPhoto[]
+  driveConnection    DriveConnection?
+  driveFolders       DriveMemberFolder[]
+  photos             TripPhoto[]
+  walletTransactions WalletTransaction[]
 
   @@index([slug])
   @@index([isDefault])
@@ -77,6 +83,7 @@ model TripMember {
   settlementsTo      ExpenseSettlement[]  @relation("SettlementTo")
   driveFolders       DriveMemberFolder[]
   uploadedPhotos     TripPhoto[]
+  walletTransactions WalletTransaction[] @relation("WalletCreator")
 
   @@unique([tripId, displayName])
   @@index([tripId, status])
@@ -309,4 +316,25 @@ model TripPhoto {
 
   @@index([tripId, createdAt(sort: Desc)])
   @@index([tripId, uploaderName])
+}
+
+model WalletTransaction {
+  id                String       @id @default(uuid()) @db.Uuid
+  tripId            String       @db.Uuid
+  type              WalletTxType
+  title             String
+  category          String       @default("General")
+  amountPaise       Int
+  contributorCount  Int?
+  perPersonPaise    Int?
+  notes             String?
+  createdByMemberId String?      @db.Uuid
+  createdByName     String
+  occurredAt        DateTime     @default(now())
+  createdAt         DateTime     @default(now())
+
+  trip            Trip        @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdByMember TripMember? @relation("WalletCreator", fields: [createdByMemberId], references: [id], onDelete: SetNull)
+
+  @@index([tripId, occurredAt(sort: Desc)])
 }

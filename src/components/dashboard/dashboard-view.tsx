@@ -18,7 +18,9 @@ import {
 import { useTripRealtime } from "@/hooks/use-trip-realtime";
 import { DestinationShowcase } from "@/components/winter/destination-cards";
 import { PackageTracker } from "@/components/winter/package-tracker";
+import { GroupWalletCard } from "@/components/expenses/group-wallet-card";
 import type { PackageTrackerSummary } from "@/lib/services/package-installments";
+import type { GroupWalletSummary } from "@/lib/services/wallet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,6 +56,7 @@ interface DashboardViewProps {
     progress: TripProgressSummary;
     weatherBySlug?: WeatherBySlug;
     packageTracker: PackageTrackerSummary;
+    walletSummary: GroupWalletSummary;
     recentActivities: ActivityItem[];
   };
 }
@@ -64,15 +67,17 @@ export function DashboardView({ initialData }: DashboardViewProps) {
   const [packageTracker, setPackageTracker] = useState(
     initialData.packageTracker
   );
+  const [walletSummary, setWalletSummary] = useState(initialData.walletSummary);
 
   const syncDashboard = useCallback(async () => {
     try {
-      const [boardRes, actRes, pkgRes] = await Promise.all([
+      const [boardRes, actRes, pkgRes, walletRes] = await Promise.all([
         fetch(`/api/checklist?tripId=${encodeURIComponent(initialData.tripId)}`),
         fetch(
           `/api/activities?tripId=${encodeURIComponent(initialData.tripId)}&limit=8`
         ),
         fetch(`/api/package?tripId=${encodeURIComponent(initialData.tripId)}`),
+        fetch(`/api/wallet?tripId=${encodeURIComponent(initialData.tripId)}`),
       ]);
       if (boardRes.ok) {
         const boardData = await boardRes.json();
@@ -85,6 +90,10 @@ export function DashboardView({ initialData }: DashboardViewProps) {
       if (pkgRes.ok) {
         const pkgData = await pkgRes.json();
         setPackageTracker(pkgData);
+      }
+      if (walletRes.ok) {
+        const walletData = await walletRes.json();
+        setWalletSummary(walletData);
       }
     } catch {
       // Silent background sync failure; next cycle retries
@@ -383,6 +392,13 @@ export function DashboardView({ initialData }: DashboardViewProps) {
           </CardContent>
         </Card>
       </div>
+
+      {/* Group Shared Wallet */}
+      <GroupWalletCard
+        initialSummary={walletSummary}
+        isSuperAdmin={initialData.isSuperAdmin}
+        onUpdated={setWalletSummary}
+      />
 
       {/* Package Price Tracking */}
       <PackageTracker

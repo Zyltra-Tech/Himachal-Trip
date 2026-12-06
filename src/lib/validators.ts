@@ -178,3 +178,35 @@ export const photoUploadMetaSchema = z.object({
     .default("General"),
   caption: z.string().trim().max(200).optional().or(z.literal("")),
 });
+
+export const walletActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("TOP_UP"),
+    tripId: z.string().uuid().optional(),
+    title: z
+      .string()
+      .trim()
+      .min(2, "Title must be at least 2 characters")
+      .max(100),
+    mode: z.enum(["PER_PERSON", "CUSTOM"]).default("PER_PERSON"),
+    perPersonRupees: z.number().positive().max(1_000_000).optional(),
+    contributorCount: z.number().int().min(1).max(100).optional(),
+    amountRupees: z.number().positive().max(10_000_000).optional(),
+    notes: z.string().trim().max(240).optional().or(z.literal("")),
+  }),
+  z.object({
+    action: z.literal("DEDUCT"),
+    tripId: z.string().uuid().optional(),
+    title: z
+      .string()
+      .trim()
+      .min(2, "Usage title must be at least 2 characters")
+      .max(100),
+    category: z.string().trim().min(2).max(40).default("Food"),
+    amountRupees: z
+      .number()
+      .positive("Usage amount must be greater than ₹0")
+      .max(10_000_000),
+    notes: z.string().trim().max(240).optional().or(z.literal("")),
+  }),
+]);

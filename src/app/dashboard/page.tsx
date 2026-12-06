@@ -3,6 +3,7 @@ import { getAuthenticatedPageContext } from "@/lib/page-context";
 import { getTripChecklistBoard } from "@/lib/services/checklist";
 import { getLiveDestinationWeather } from "@/lib/weather";
 import { getPackageTrackerSummary } from "@/lib/services/package-installments";
+import { getGroupWalletSummary } from "@/lib/services/wallet";
 import { AppShell } from "@/components/layout/app-shell";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 
@@ -17,6 +18,7 @@ export default async function DashboardPage() {
     activeTokenCount,
     weatherBySlug,
     packageTracker,
+    walletSummary,
   ] = await Promise.all([
     getTripChecklistBoard(ctx.trip.id),
     prisma.activityLog.findMany({
@@ -45,6 +47,7 @@ export default async function DashboardPage() {
       : Promise.resolve(0),
     getLiveDestinationWeather(),
     getPackageTrackerSummary(ctx.trip.id),
+    getGroupWalletSummary(ctx.trip.id),
   ]);
 
   return (
@@ -68,6 +71,7 @@ export default async function DashboardPage() {
           progress: board.progress,
           weatherBySlug,
           packageTracker,
+          walletSummary,
           recentActivities: recentActivities.map((a) => ({
             ...a,
             createdAt: a.createdAt.toISOString(),

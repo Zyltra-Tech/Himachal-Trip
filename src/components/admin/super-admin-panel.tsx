@@ -20,8 +20,10 @@ import {
   Wallet,
 } from "lucide-react";
 import { PackageTracker } from "@/components/winter/package-tracker";
+import { GroupWalletCard } from "@/components/expenses/group-wallet-card";
 import type { PackageTrackerSummary } from "@/lib/services/package-installments";
 import type { DriveStatusDTO } from "@/lib/services/google-drive";
+import type { GroupWalletSummary } from "@/lib/services/wallet";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -50,6 +52,7 @@ export function SuperAdminPanel({
   progress,
   activeTokenCount,
   packageTracker,
+  walletSummary,
   expenseCount,
   initialDriveStatus,
   photoCount,
@@ -68,6 +71,7 @@ export function SuperAdminPanel({
   progress: TripProgressSummary;
   activeTokenCount: number;
   packageTracker: PackageTrackerSummary;
+  walletSummary: GroupWalletSummary;
   expenseCount: number;
   initialDriveStatus: DriveStatusDTO;
   photoCount: number;
@@ -288,6 +292,9 @@ export function SuperAdminPanel({
           </Link>
         </Card>
       </div>
+
+      {/* Shared Group Wallet Controls */}
+      <GroupWalletCard initialSummary={walletSummary} isSuperAdmin />
 
       {/* Package Price Installments Control */}
       <PackageTracker initialSummary={packageTracker} isSuperAdmin />
