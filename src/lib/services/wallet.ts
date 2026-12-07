@@ -16,9 +16,15 @@ export interface WalletTransactionDTO {
   occurredAt: string;
 }
 
+export interface WalletActiveMember {
+  id: string;
+  displayName: string;
+}
+
 export interface GroupWalletSummary {
   tripId: string;
   activeMemberCount: number;
+  activeMembers: WalletActiveMember[];
   totalAddedPaise: number;
   totalSpentPaise: number;
   balancePaise: number;
@@ -29,13 +35,15 @@ export interface GroupWalletSummary {
 export async function getGroupWalletSummary(
   tripId: string
 ): Promise<GroupWalletSummary> {
-  const [rows, activeMemberCount] = await Promise.all([
+  const [rows, activeMembers] = await Promise.all([
     prisma.walletTransaction.findMany({
       where: { tripId },
       orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }],
     }),
-    prisma.tripMember.count({
+    prisma.tripMember.findMany({
       where: { tripId, status: "ACTIVE" },
+      orderBy: [{ joinedAt: "asc" }, { displayName: "asc" }],
+      select: { id: true, displayName: true },
     }),
   ]);
 
@@ -75,7 +83,8 @@ export async function getGroupWalletSummary(
 
   return {
     tripId,
-    activeMemberCount,
+    activeMemberCount: activeMembers.length,
+    activeMembers,
     totalAddedPaise,
     totalSpentPaise,
     balancePaise,
@@ -90,7 +99,7 @@ export async function topUpGroupWallet(
     title: string;
     mode: "PER_PERSON" | "CUSTOM";
     perPersonRupees?: number;
-    contributorCount?: number;
+    participantMemberIds?: string[];
     amountRupees?: number;
     notes?: string;
   }
@@ -105,6 +114,7 @@ export async function topUpGroupWallet(
   let amountPaise = 0;
   let contributorCount: number | null = null;
   let perPersonPaise: number | null = null;
+  let contributorNamesNote: string | null = null;
 
   if (input.mode === "PER_PERSON") {
     const perPerson = input.perPersonRupees ?? 0;
@@ -115,17 +125,42 @@ export async function topUpGroupWallet(
         400
       );
     }
-    const activeCount = await prisma.tripMember.count({
+
+    const activeMembers = await prisma.tripMember.findMany({
       where: { tripId: ctx.trip.id, status: "ACTIVE" },
+      orderBy: [{ joinedAt: "asc" }, { displayName: "asc" }],
+      select: { id: true, displayName: true },
     });
-    if (activeCount < 1) {
+
+    if (activeMembers.length < 1) {
       throw new AuthorizationError(
         "No active trip members found. Add trip members first or use Custom Total.",
         400
       );
     }
-    contributorCount = activeCount;
+
+    const activeMap = new Map(activeMembers.map((m) => [m.id, m]));
+    let selectedMembers = activeMembers;
+
+    if (input.participantMemberIds && input.participantMemberIds.length > 0) {
+      const uniqueIds = Array.from(new Set(input.participantMemberIds));
+      selectedMembers = uniqueIds.map((id) => {
+        const found = activeMap.get(id);
+        if (!found) {
+          throw new AuthorizationError(
+            "Every selected contributor must be an active member of this trip",
+            400
+          );
+        }
+        return found;
+      });
+    }
+
+    contributorCount = selectedMembers.length;
     amountPaise = perPersonPaise * contributorCount;
+    contributorNamesNote = `Paid by: ${selectedMembers
+      .map((m) => m.displayName)
+      .join(", ")}`;
   } else {
     amountPaise = rupeesToPaise(input.amountRupees ?? 0);
     if (amountPaise <= 0) {
@@ -135,6 +170,10 @@ export async function topUpGroupWallet(
       );
     }
   }
+
+  const combinedNotes = [input.notes?.trim(), contributorNamesNote]
+    .filter(Boolean)
+    .join(" • ");
 
   const splitDetail =
     contributorCount && perPersonPaise
@@ -151,7 +190,7 @@ export async function topUpGroupWallet(
         amountPaise,
         contributorCount,
         perPersonPaise,
-        notes: input.notes?.trim() || null,
+        notes: combinedNotes || null,
         createdByMemberId: ctx.member?.id ?? null,
         createdByName: ctx.actorName,
       },

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Check,
   Coins,
   Minus,
   Plus,
@@ -73,8 +74,19 @@ export function GroupWalletCard({
     "PER_PERSON"
   );
   const [perPersonRupees, setPerPersonRupees] = useState("2000");
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>(() =>
+    initialSummary.activeMembers.map((m) => m.id)
+  );
   const [customTopUpRupees, setCustomTopUpRupees] = useState("");
   const [topUpNotes, setTopUpNotes] = useState("");
+
+  useEffect(() => {
+    const validIds = new Set(wallet.activeMembers.map((m) => m.id));
+    setSelectedMemberIds((prev) => {
+      const kept = prev.filter((id) => validIds.has(id));
+      return kept.length > 0 ? kept : wallet.activeMembers.map((m) => m.id);
+    });
+  }, [wallet.activeMembers]);
 
   // Deduct usage modal state
   const [deductOpen, setDeductOpen] = useState(false);
@@ -89,18 +101,26 @@ export function GroupWalletCard({
   );
   const [resetOpen, setResetOpen] = useState(false);
 
+  const toggleContributor = (memberId: string) => {
+    setSelectedMemberIds((prev) =>
+      prev.includes(memberId)
+        ? prev.filter((id) => id !== memberId)
+        : [...prev, memberId]
+    );
+  };
+
   const computedTopUpPreview = useMemo(() => {
     if (topUpMode === "CUSTOM") {
       const amt = Number(customTopUpRupees);
       return Number.isFinite(amt) && amt > 0 ? Math.round(amt * 100) : 0;
     }
     const per = Number(perPersonRupees);
-    const cnt = wallet.activeMemberCount;
+    const cnt = selectedMemberIds.length;
     if (!Number.isFinite(per) || per <= 0 || cnt < 1) {
       return 0;
     }
     return Math.round(per * 100) * cnt;
-  }, [topUpMode, customTopUpRupees, perPersonRupees, wallet.activeMemberCount]);
+  }, [topUpMode, customTopUpRupees, perPersonRupees, selectedMemberIds.length]);
 
   const applySummary = (next: GroupWalletSummary) => {
     setWallet(next);
@@ -125,6 +145,7 @@ export function GroupWalletCard({
               title: topUpTitle.trim() || "Group Wallet Top-Up",
               mode: "PER_PERSON",
               perPersonRupees: Number(perPersonRupees),
+              participantMemberIds: selectedMemberIds,
               notes: topUpNotes.trim(),
             }
           : {
@@ -305,7 +326,10 @@ export function GroupWalletCard({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => setTopUpOpen(true)}
+                onClick={() => {
+                  setSelectedMemberIds(wallet.activeMembers.map((m) => m.id));
+                  setTopUpOpen(true);
+                }}
               >
                 <Plus className="h-4 w-4" />
                 Add Funds
@@ -514,37 +538,92 @@ export function GroupWalletCard({
             </div>
 
             {topUpMode === "PER_PERSON" ? (
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="wallet-per-person">Per Person (₹)</Label>
-                    <Input
-                      id="wallet-per-person"
-                      type="number"
-                      min="1"
-                      step="0.01"
-                      required
-                      value={perPersonRupees}
-                      onChange={(e) => setPerPersonRupees(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Trip Members</Label>
-                    <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-slate-100/80 dark:bg-slate-900/70 px-3 text-sm font-bold">
-                      <Users className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
-                      <span>
-                        {wallet.activeMemberCount} member
-                        {wallet.activeMemberCount === 1 ? "" : "s"}
-                      </span>
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="wallet-per-person">Per Person (₹)</Label>
+                  <Input
+                    id="wallet-per-person"
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    required
+                    value={perPersonRupees}
+                    onChange={(e) => setPerPersonRupees(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label className="text-xs sm:text-sm">
+                      Trip Members ({selectedMemberIds.length} of{" "}
+                      {wallet.activeMembers.length} selected)
+                    </Label>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() =>
+                          setSelectedMemberIds(
+                            wallet.activeMembers.map((m) => m.id)
+                          )
+                        }
+                      >
+                        Select All
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => setSelectedMemberIds([])}
+                      >
+                        Clear
+                      </Button>
                     </div>
                   </div>
+
+                  {wallet.activeMembers.length === 0 ? (
+                    <p className="text-xs text-rose-600 dark:text-rose-400">
+                      No active trip members yet. Add members or switch to
+                      Custom Total.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1.5 max-h-44 overflow-y-auto rounded-xl border border-[var(--border)] bg-white/55 dark:bg-slate-900/50 p-2">
+                      {wallet.activeMembers.map((member) => {
+                        const checked = selectedMemberIds.includes(member.id);
+                        return (
+                          <button
+                            key={member.id}
+                            type="button"
+                            onClick={() => toggleContributor(member.id)}
+                            className={cn(
+                              "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition-colors",
+                              checked
+                                ? "border-sky-500 bg-sky-50/90 text-sky-900 dark:bg-sky-950/50 dark:text-sky-100"
+                                : "border-[var(--border)] bg-white/60 dark:bg-slate-900/40 text-[var(--muted-foreground)]"
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "flex h-4 w-4 shrink-0 items-center justify-center rounded border",
+                                checked
+                                  ? "border-sky-600 bg-sky-600 text-white"
+                                  : "border-slate-300 dark:border-slate-700"
+                              )}
+                            >
+                              {checked && <Check className="h-3 w-3" />}
+                            </span>
+                            <span className="truncate">
+                              {member.displayName}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-                {wallet.activeMemberCount === 0 && (
-                  <p className="text-xs text-rose-600 dark:text-rose-400">
-                    No active trip members yet. Add members or switch to
-                    Custom Total.
-                  </p>
-                )}
               </div>
             ) : (
               <div className="space-y-1.5">

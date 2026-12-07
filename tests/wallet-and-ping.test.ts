@@ -46,6 +46,8 @@ const { state, prismaMock } = vi.hoisted(() => {
     tripMember: {
       findUnique: async ({ where }: { where: Record<string, unknown> }) =>
         state.db.tripMembers.find((m) => matchesWhere(m, where)) ?? null,
+      findMany: async ({ where }: { where?: Record<string, unknown> }) =>
+        state.db.tripMembers.filter((m) => matchesWhere(m, where)),
       count: async ({ where }: { where?: Record<string, unknown> }) =>
         state.db.tripMembers.filter((m) => matchesWhere(m, where)).length,
     },
@@ -124,6 +126,7 @@ describe("Keep-Alive Ping & Group Shared Wallet", () => {
   const otherTripId = "00000000-0000-4000-8000-100000000099";
   const adminId = "00000000-0000-4000-8000-200000000001";
   const memberId = "00000000-0000-4000-8000-200000000002";
+  const rahulId = "00000000-0000-4000-8000-200000000003";
 
   let adminToken = "";
   let memberToken = "";
@@ -157,6 +160,16 @@ describe("Keep-Alive Ping & Group Shared Wallet", () => {
           status: "ACTIVE",
           accessTokenHash: hashToken(memberToken),
           tokenIssuedAt: new Date(),
+          tokenRevokedAt: null,
+        },
+        {
+          id: rahulId,
+          tripId,
+          displayName: "Rahul",
+          role: "MEMBER",
+          status: "ACTIVE",
+          accessTokenHash: null,
+          tokenIssuedAt: null,
           tokenRevokedAt: null,
         },
       ],
@@ -209,7 +222,7 @@ describe("Keep-Alive Ping & Group Shared Wallet", () => {
     );
     expect(memberTopUpRes.status).toBe(403);
 
-    // 2. Super Admin collects ₹2,000 across the trip's 2 active members = ₹4,000
+    // 2. Super Admin selects 2 of the 3 active members (Trip Lead & Aman, excluding Rahul) @ ₹2,000 = ₹4,000
     const topUpRes = await postWalletHandler(
       new NextRequest("http://localhost:3000/api/wallet", {
         method: "POST",
@@ -223,16 +236,39 @@ describe("Keep-Alive Ping & Group Shared Wallet", () => {
           title: "Initial Group Pool",
           mode: "PER_PERSON",
           perPersonRupees: 2000,
+          participantMemberIds: [adminId, memberId],
         }),
       })
     );
     expect(topUpRes.status).toBe(201);
     const afterTopUp = await topUpRes.json();
-    expect(afterTopUp.activeMemberCount).toBe(2);
+    expect(afterTopUp.activeMemberCount).toBe(3);
+    expect(afterTopUp.activeMembers).toHaveLength(3);
     expect(afterTopUp.totalAddedPaise).toBe(400_000);
     expect(afterTopUp.balancePaise).toBe(400_000);
     expect(afterTopUp.remainingPercent).toBe(100);
     expect(afterTopUp.transactions[0].contributorCount).toBe(2);
+    expect(afterTopUp.transactions[0].notes).toContain("Paid by: Trip Lead, Aman");
+
+    // 2b. Reject invalid/cross-trip contributor ID
+    const badMemberRes = await postWalletHandler(
+      new NextRequest("http://localhost:3000/api/wallet", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          action: "TOP_UP",
+          tripId,
+          title: "Invalid Pool",
+          mode: "PER_PERSON",
+          perPersonRupees: 2000,
+          participantMemberIds: ["00000000-0000-4000-8000-999999999999"],
+        }),
+      })
+    );
+    expect(badMemberRes.status).toBe(400);
 
     // 3. Super Admin deducts Food (₹1,500) and Drinks (₹500)
     const foodRes = await postWalletHandler(

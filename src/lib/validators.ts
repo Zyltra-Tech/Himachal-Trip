@@ -190,6 +190,10 @@ export const walletActionSchema = z.discriminatedUnion("action", [
       .max(100),
     mode: z.enum(["PER_PERSON", "CUSTOM"]).default("PER_PERSON"),
     perPersonRupees: z.number().positive().max(1_000_000).optional(),
+    participantMemberIds: z
+      .array(z.string().uuid())
+      .min(1, "Select at least one trip member")
+      .optional(),
     contributorCount: z.number().int().min(1).max(100).optional(),
     amountRupees: z.number().positive().max(10_000_000).optional(),
     notes: z.string().trim().max(240).optional().or(z.literal("")),
