@@ -108,15 +108,23 @@ export async function topUpGroupWallet(
 
   if (input.mode === "PER_PERSON") {
     const perPerson = input.perPersonRupees ?? 0;
-    const count = input.contributorCount ?? 0;
     perPersonPaise = rupeesToPaise(perPerson);
-    if (perPersonPaise <= 0 || count < 1) {
+    if (perPersonPaise <= 0) {
       throw new AuthorizationError(
-        "Provide a valid per-person amount and member count",
+        "Provide a valid per-person contribution amount",
         400
       );
     }
-    contributorCount = Math.round(count);
+    const activeCount = await prisma.tripMember.count({
+      where: { tripId: ctx.trip.id, status: "ACTIVE" },
+    });
+    if (activeCount < 1) {
+      throw new AuthorizationError(
+        "No active trip members found. Add trip members first or use Custom Total.",
+        400
+      );
+    }
+    contributorCount = activeCount;
     amountPaise = perPersonPaise * contributorCount;
   } else {
     amountPaise = rupeesToPaise(input.amountRupees ?? 0);

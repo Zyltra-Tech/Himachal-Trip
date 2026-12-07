@@ -73,9 +73,6 @@ export function GroupWalletCard({
     "PER_PERSON"
   );
   const [perPersonRupees, setPerPersonRupees] = useState("2000");
-  const [contributorCount, setContributorCount] = useState(
-    String(Math.max(1, initialSummary.activeMemberCount || 10))
-  );
   const [customTopUpRupees, setCustomTopUpRupees] = useState("");
   const [topUpNotes, setTopUpNotes] = useState("");
 
@@ -98,12 +95,12 @@ export function GroupWalletCard({
       return Number.isFinite(amt) && amt > 0 ? Math.round(amt * 100) : 0;
     }
     const per = Number(perPersonRupees);
-    const cnt = Number(contributorCount);
-    if (!Number.isFinite(per) || per <= 0 || !Number.isFinite(cnt) || cnt < 1) {
+    const cnt = wallet.activeMemberCount;
+    if (!Number.isFinite(per) || per <= 0 || cnt < 1) {
       return 0;
     }
-    return Math.round(per * 100) * Math.round(cnt);
-  }, [topUpMode, customTopUpRupees, perPersonRupees, contributorCount]);
+    return Math.round(per * 100) * cnt;
+  }, [topUpMode, customTopUpRupees, perPersonRupees, wallet.activeMemberCount]);
 
   const applySummary = (next: GroupWalletSummary) => {
     setWallet(next);
@@ -128,7 +125,6 @@ export function GroupWalletCard({
               title: topUpTitle.trim() || "Group Wallet Top-Up",
               mode: "PER_PERSON",
               perPersonRupees: Number(perPersonRupees),
-              contributorCount: Math.round(Number(contributorCount)),
               notes: topUpNotes.trim(),
             }
           : {
@@ -309,12 +305,7 @@ export function GroupWalletCard({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => {
-                  setContributorCount(
-                    String(Math.max(1, wallet.activeMemberCount || 10))
-                  );
-                  setTopUpOpen(true);
-                }}
+                onClick={() => setTopUpOpen(true)}
               >
                 <Plus className="h-4 w-4" />
                 Add Funds
@@ -523,31 +514,37 @@ export function GroupWalletCard({
             </div>
 
             {topUpMode === "PER_PERSON" ? (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="wallet-per-person">Per Person (₹)</Label>
-                  <Input
-                    id="wallet-per-person"
-                    type="number"
-                    min="1"
-                    step="0.01"
-                    required
-                    value={perPersonRupees}
-                    onChange={(e) => setPerPersonRupees(e.target.value)}
-                  />
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="wallet-per-person">Per Person (₹)</Label>
+                    <Input
+                      id="wallet-per-person"
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      required
+                      value={perPersonRupees}
+                      onChange={(e) => setPerPersonRupees(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Trip Members</Label>
+                    <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-slate-100/80 dark:bg-slate-900/70 px-3 text-sm font-bold">
+                      <Users className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                      <span>
+                        {wallet.activeMemberCount} member
+                        {wallet.activeMemberCount === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="wallet-count">No. of People</Label>
-                  <Input
-                    id="wallet-count"
-                    type="number"
-                    min="1"
-                    max="100"
-                    required
-                    value={contributorCount}
-                    onChange={(e) => setContributorCount(e.target.value)}
-                  />
-                </div>
+                {wallet.activeMemberCount === 0 && (
+                  <p className="text-xs text-rose-600 dark:text-rose-400">
+                    No active trip members yet. Add members or switch to
+                    Custom Total.
+                  </p>
+                )}
               </div>
             ) : (
               <div className="space-y-1.5">

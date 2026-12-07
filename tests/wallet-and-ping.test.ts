@@ -209,7 +209,7 @@ describe("Keep-Alive Ping & Group Shared Wallet", () => {
     );
     expect(memberTopUpRes.status).toBe(403);
 
-    // 2. Super Admin collects ₹2,000 × 10 people = ₹20,000
+    // 2. Super Admin collects ₹2,000 across the trip's 2 active members = ₹4,000
     const topUpRes = await postWalletHandler(
       new NextRequest("http://localhost:3000/api/wallet", {
         method: "POST",
@@ -223,17 +223,18 @@ describe("Keep-Alive Ping & Group Shared Wallet", () => {
           title: "Initial Group Pool",
           mode: "PER_PERSON",
           perPersonRupees: 2000,
-          contributorCount: 10,
         }),
       })
     );
     expect(topUpRes.status).toBe(201);
     const afterTopUp = await topUpRes.json();
-    expect(afterTopUp.totalAddedPaise).toBe(2_000_000);
-    expect(afterTopUp.balancePaise).toBe(2_000_000);
+    expect(afterTopUp.activeMemberCount).toBe(2);
+    expect(afterTopUp.totalAddedPaise).toBe(400_000);
+    expect(afterTopUp.balancePaise).toBe(400_000);
     expect(afterTopUp.remainingPercent).toBe(100);
+    expect(afterTopUp.transactions[0].contributorCount).toBe(2);
 
-    // 3. Super Admin deducts Food (₹3,500) and Drinks (₹1,500)
+    // 3. Super Admin deducts Food (₹1,500) and Drinks (₹500)
     const foodRes = await postWalletHandler(
       new NextRequest("http://localhost:3000/api/wallet", {
         method: "POST",
@@ -246,7 +247,7 @@ describe("Keep-Alive Ping & Group Shared Wallet", () => {
           tripId,
           title: "Cafe 1947 Dinner",
           category: "Food",
-          amountRupees: 3500,
+          amountRupees: 1500,
         }),
       })
     );
@@ -264,18 +265,18 @@ describe("Keep-Alive Ping & Group Shared Wallet", () => {
           tripId,
           title: "Water, Coffee & Drinks",
           category: "Drinks",
-          amountRupees: 1500,
+          amountRupees: 500,
         }),
       })
     );
     expect(drinksRes.status).toBe(201);
     const afterDrinks = await drinksRes.json();
-    expect(afterDrinks.totalAddedPaise).toBe(2_000_000);
-    expect(afterDrinks.totalSpentPaise).toBe(500_000);
-    expect(afterDrinks.balancePaise).toBe(1_500_000);
-    expect(afterDrinks.remainingPercent).toBe(75);
+    expect(afterDrinks.totalAddedPaise).toBe(400_000);
+    expect(afterDrinks.totalSpentPaise).toBe(200_000);
+    expect(afterDrinks.balancePaise).toBe(200_000);
+    expect(afterDrinks.remainingPercent).toBe(50);
 
-    // 4. Reject deducting more than ₹15,000 remaining
+    // 4. Reject deducting more than ₹2,000 remaining
     const overdraftRes = await postWalletHandler(
       new NextRequest("http://localhost:3000/api/wallet", {
         method: "POST",
@@ -288,7 +289,7 @@ describe("Keep-Alive Ping & Group Shared Wallet", () => {
           tripId,
           title: "Too Expensive",
           category: "Other",
-          amountRupees: 18000,
+          amountRupees: 2500,
         }),
       })
     );
@@ -303,7 +304,7 @@ describe("Keep-Alive Ping & Group Shared Wallet", () => {
     expect(memberViewRes.status).toBe(200);
     const viewed = await memberViewRes.json();
     expect(viewed.isSuperAdmin).toBe(false);
-    expect(viewed.balancePaise).toBe(1_500_000);
+    expect(viewed.balancePaise).toBe(200_000);
     expect(viewed.transactions).toHaveLength(3);
 
     // 6. Regular member cannot delete or reset; Super Admin can remove an entry & reset
@@ -332,7 +333,7 @@ describe("Keep-Alive Ping & Group Shared Wallet", () => {
     );
     expect(adminDelete.status).toBe(200);
     const afterDelete = await adminDelete.json();
-    expect(afterDelete.balancePaise).toBe(1_650_000);
+    expect(afterDelete.balancePaise).toBe(250_000);
 
     const memberReset = await resetWalletHandler(
       new NextRequest("http://localhost:3000/api/wallet/reset", {
