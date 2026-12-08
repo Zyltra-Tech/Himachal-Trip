@@ -2,8 +2,8 @@ name: Keep Render Server Warm
 
 on:
   schedule:
-    # Ping every 12 minutes to stay within Render Free's 15-minute idle timeout
-    - cron: "*/12 * * * *"
+    # Ping every 5 minutes so even with GitHub Actions queue delay a ping lands within 15 minutes
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 jobs:
@@ -18,5 +18,5 @@ jobs:
             echo "RENDER_PING_URL repository variable is not set yet. Set it to https://<your-app>.onrender.com/api/ping in GitHub Settings -> Secrets and variables -> Actions -> Variables."
             exit 0
           fi
-          curl -fsS --max-time 30 "$RENDER_PING_URL"
+          curl -fsS --retry 2 --max-time 60 "$RENDER_PING_URL"
           echo ""
