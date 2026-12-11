@@ -9,6 +9,7 @@ import {
   MountainBackdrop,
 } from "@/components/winter/mountain-backdrop";
 import { DestinationShowcase } from "@/components/winter/destination-cards";
+import { PlacesToVisitSection } from "@/components/winter/places-to-visit-section";
 import { PackageTracker } from "@/components/winter/package-tracker";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -68,6 +69,9 @@ export default async function LandingPage() {
               <Button asChild size="lg" variant={hasActiveSession ? "outline" : "default"}>
                 <a href="#destinations">Explore 5 Destinations</a>
               </Button>
+              <Button asChild size="lg" variant="outline">
+                <a href="#places-to-visit">Places to Visit</a>
+              </Button>
             </div>
           </div>
         </section>
@@ -93,6 +97,14 @@ export default async function LandingPage() {
           </div>
 
           <DestinationShowcase weatherBySlug={weatherBySlug} />
+        </section>
+
+        {/* Curated Places to Visit Section */}
+        <section
+          id="places-to-visit"
+          className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8"
+        >
+          <PlacesToVisitSection />
         </section>
 
         {/* Package Price Tracking Section */}

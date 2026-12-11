@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useTripRealtime } from "@/hooks/use-trip-realtime";
 import { DestinationShowcase } from "@/components/winter/destination-cards";
+import { PlacesToVisitSection } from "@/components/winter/places-to-visit-section";
 import { PackageTracker } from "@/components/winter/package-tracker";
 import { GroupWalletCard } from "@/components/expenses/group-wallet-card";
 import type { PackageTrackerSummary } from "@/lib/services/package-installments";
@@ -422,6 +423,9 @@ export function DashboardView({ initialData }: DashboardViewProps) {
           weatherBySlug={initialData.weatherBySlug}
         />
       </div>
+
+      {/* Curated Places to Visit */}
+      <PlacesToVisitSection compactHeader />
 
       {/* Recent Activity */}
       <Card>

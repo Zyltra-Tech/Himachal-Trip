@@ -17,6 +17,7 @@ import {
   Moon,
   Snowflake,
   Menu,
+  MapPin,
   X,
   LogOut,
 } from "lucide-react";
@@ -53,6 +54,7 @@ export function AppShell({
     { href: "/checklist", label: "Checklist", icon: CheckSquare, adminOnly: false },
     { href: "/expenses", label: "Expenses", icon: Wallet, adminOnly: false },
     { href: "/photos", label: "Trip Photos", icon: Camera, adminOnly: false },
+    { href: "/places", label: "Places to Visit", icon: MapPin, adminOnly: false },
     {
       href: "/members",
       label: isSuperAdmin ? "Members & Links" : "Members",
